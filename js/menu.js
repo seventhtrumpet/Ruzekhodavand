@@ -133,13 +133,13 @@
   loadScript('js/text_size.js', 'data-text-size');
   loadScript('js/profile_bg.js', 'data-profile-bg');
   loadScript('js/share.js', 'data-share');
-  loadScript('js/bible-share.js?v=one-share-20261124', 'data-bible-share');
+  loadScript('js/bible-share.js?v=share-link-profile-20261129', 'data-bible-share');
   loadScript('js/bible-share-photo.js?v=fix8', 'data-bible-share-photo');
   loadScript('js/page-share.js?v=fix8', 'data-page-share');
-  loadScript('js/page_back.js', 'data-page-back');
+  loadScript('js/page_back.js?v=back-btn-20261129', 'data-page-back');
+  loadScript('js/page_back.js?v=back-btn-20261129', 'data-page-back');
   loadScript('js/fixed_header.js', 'data-fixed-header');
   loadScript('js/bible_bar_fix.js', 'data-bible-bar-fix');
-  loadScript('js/bible_search.js?v=search-version-stack-20261128', 'data-bible-search');
   loadScript('js/home_polish.js', 'data-home-polish');
   loadScript('js/welcome_tip.js', 'data-welcome-tip');
   loadScript('js/loading.js', 'data-loading');
@@ -149,7 +149,7 @@
   loadScript('js/player_expand.js', 'data-player-expand');
   loadScript('js/app_media.js', 'data-app-media');
   loadCss('css/about_fix.css', 'data-about-fix');
-  loadCss('css/mobile_header.css?v=one-flag-only-20261128', 'data-mobile-header');
+  loadCss('css/mobile_header.css?v=back-btn-20261129', 'data-mobile-header');
   loadCss('css/social.css', 'data-social-css');
   loadCss('css/quality.css', 'data-quality-css');
   loadCss('css/player_expand.css', 'data-player-expand-css');
