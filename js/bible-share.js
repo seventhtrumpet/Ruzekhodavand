@@ -1,6 +1,7 @@
-/* Bible share: verse + book + ref + tappable URL (OG profile preview) */
+/* Bible share — same pattern as Fresh Bread: profile OG card + tappable links */
 (function () {
-  var SITE = 'https://seventhtrumpet.org';
+  var SITE = 'https://seventhtrumpet.org/';
+  var SITE_BARE = 'https://seventhtrumpet.org';
 
   function isEn() {
     try {
@@ -110,7 +111,7 @@
     return { text: (text || '').trim(), ref: (ref || '').trim(), book: book, fullRef: fullRef };
   }
 
-  function sharePageUrl() {
+  function deepVerseUrl() {
     try {
       var route = getShareRoute();
       var lang = isEn() ? 'en' : 'fa';
@@ -122,14 +123,14 @@
       }
       route.set('lang', lang);
       route.set('version', version);
-      return SITE + '/bible.html?' + route.toString();
+      return SITE_BARE + '/bible.html?' + route.toString();
     } catch (e3) {}
-    return SITE + '/bible.html?lang=' + (isEn() ? 'en' : 'fa');
+    return SITE_BARE + '/bible.html?lang=' + (isEn() ? 'en' : 'fa');
   }
 
   function buildParts() {
     var p = versePayload();
-    var pageUrl = sharePageUrl();
+    var deep = deepVerseUrl();
     var brand = brandLine();
     var title = p.fullRef ? (p.fullRef + ' \u2014 ' + brand) : brand;
 
@@ -137,15 +138,16 @@
     if (p.text) textLines.push(p.text);
     if (p.fullRef) textLines.push(p.fullRef);
     else if (p.ref) textLines.push(p.ref);
-    textLines.push(brand + ' | seventhtrumpet.org');
-    textLines.push(pageUrl);
-    var text = textLines.join('\n\n');
+    textLines.push(brand);
+    textLines.push(deep);
 
+    var text = textLines.join('\n\n');
     return {
       title: title,
       text: text,
-      url: pageUrl,
-      full: text,
+      url: SITE,
+      deep: deep,
+      full: text + '\n\n' + SITE,
       payload: p
     };
   }
@@ -179,118 +181,49 @@
     }
   }
 
-  function doShare(app) {
+  function shareVerseNative() {
     var parts = buildParts();
     var en = isEn();
 
-    if (app === 'more' || app === 'system' || app === 'signal') {
-      if (navigator.share) {
-        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          copyText(parts.full).then(function (ok) {
-            if (ok) toast(en ? 'Copied — link included' : '\u06a9\u067e\u06cc \u0634\u062f \u2014 \u0644\u06cc\u0646\u06a9 \u0647\u0645 \u0647\u0633\u062a');
-          });
-        });
-      } else {
-        copyText(parts.full).then(function (ok) {
-          if (ok) toast(en ? 'Copied' : '\u06a9\u067e\u06cc \u0634\u062f');
-        });
-      }
+    if (!parts.payload.text && !parts.payload.fullRef) {
+      toast(en ? 'Select a verse first' : '\u0627\u0628\u062a\u062f\u0627 \u06cc\u06a9 \u0622\u06cc\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f');
       return;
     }
 
-    if (app === 'wa') {
-      if (navigator.share) {
-        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
+    if (navigator.share) {
+      navigator.share({
+        title: parts.title,
+        text: parts.text,
+        url: parts.url
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        try {
           window.location.href = 'https://wa.me/?text=' + encodeURIComponent(parts.full);
-        });
-      } else {
-        window.location.href = 'https://wa.me/?text=' + encodeURIComponent(parts.full);
-      }
+        } catch (e) {
+          copyText(parts.full).then(function (ok) {
+            if (ok) toast(en ? 'Copied with link' : '\u06a9\u067e\u06cc \u0634\u062f \u0628\u0627 \u0644\u06cc\u0646\u06a9');
+          });
+        }
+      });
       return;
     }
 
-    if (app === 'tg') {
-      window.open(
-        'https://t.me/share/url?url=' + encodeURIComponent(parts.url) + '&text=' + encodeURIComponent(parts.text),
-        '_blank',
-        'noopener'
-      );
-      return;
-    }
-
-    if (app === 'photo') {
-      copyText(parts.full);
-      if (typeof window.ST_sharePhoto === 'function') {
-        window.ST_sharePhoto(false, 'ig', {
-          text: parts.payload.text,
-          ref: parts.payload.fullRef || parts.payload.ref,
-          url: parts.url,
-          title: parts.title
-        });
-      } else {
-        doShare('more');
-      }
-      return;
-    }
-
-    if (app === 'copy') {
+    try {
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(parts.full);
+    } catch (e2) {
       copyText(parts.full).then(function (ok) {
-        toast(ok ? (en ? 'Copied with link' : '\u06a9\u067e\u06cc \u0634\u062f \u0628\u0627 \u0644\u06cc\u0646\u06a9') : (en ? 'Copy failed' : '\u06a9\u067e\u06cc \u0646\u0634\u062f'));
+        if (ok) toast(en ? 'Copied with link' : '\u06a9\u067e\u06cc \u0634\u062f \u0628\u0627 \u0644\u06cc\u0646\u06a9');
       });
-      return;
     }
-
-    copyText(parts.full);
   }
 
-  function ensureCss() {
-    if (document.getElementById('vshare-css')) return;
-    var st = document.createElement('style');
-    st.id = 'vshare-css';
-    st.textContent =
-      '.vshare-overlay{position:fixed;inset:0;z-index:5500;background:rgba(8,16,28,.55);display:flex;align-items:flex-end;justify-content:center;padding:1rem}' +
-      '.vshare-panel{width:100%;max-width:420px;background:#fff;border-radius:18px 18px 12px 12px;padding:1rem 1rem 1.2rem;box-shadow:0 -8px 30px rgba(0,0,0,.25)}' +
-      'body.dark .vshare-panel{background:#152536;color:#e8eef5}' +
-      '.vshare-title{font-weight:800;font-size:1rem;margin:0 0 .75rem;text-align:center}' +
-      '.vshare-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}' +
-      '.vshare-grid button{border:1px solid #d0d7e0;background:#f5f7fa;border-radius:12px;padding:.7rem .5rem;font-family:inherit;font-weight:700;font-size:.88rem;cursor:pointer;color:#0a2540}' +
-      'body.dark .vshare-grid button{background:#1a2b3c;border-color:#2a3a4c;color:#e8eef5}' +
-      '.vshare-cancel{margin-top:.65rem;width:100%;border:none;background:transparent;color:#667;font-weight:700;padding:.55rem;cursor:pointer;font-family:inherit}';
-    document.head.appendChild(st);
-  }
-
-  function openSharePanel() {
-    ensureCss();
-    var old = document.getElementById('vshare-overlay');
-    if (old) old.remove();
+  function copyVerseWithLink() {
+    var parts = buildParts();
     var en = isEn();
-    var overlay = document.createElement('div');
-    overlay.id = 'vshare-overlay';
-    overlay.className = 'vshare-overlay';
-    overlay.innerHTML =
-      '<div class="vshare-panel" role="dialog" aria-label="Share">' +
-      '<div class="vshare-title">' + (en ? 'Share verse' : '\u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u06af\u0630\u0627\u0631\u06cc \u0622\u06cc\u0647') + '</div>' +
-      '<div class="vshare-grid">' +
-      '<button type="button" data-go="wa">' + (en ? 'WhatsApp' : '\u0648\u0627\u062a\u0633\u0627\u067e') + '</button>' +
-      '<button type="button" data-go="tg">' + (en ? 'Telegram' : '\u062a\u0644\u06af\u0631\u0627\u0645') + '</button>' +
-      '<button type="button" data-go="more">' + (en ? 'Share\u2026' : '\u0627\u0634\u062a\u0631\u0627\u06a9\u2026') + '</button>' +
-      '<button type="button" data-go="copy">' + (en ? 'Copy + link' : '\u06a9\u067e\u06cc + \u0644\u06cc\u0646\u06a9') + '</button>' +
-      '</div>' +
-      '<button type="button" class="vshare-cancel" data-go="cancel">' + (en ? 'Cancel' : '\u0644\u063a\u0648') + '</button>' +
-      '</div>';
-    document.body.appendChild(overlay);
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) overlay.remove();
-    });
-    overlay.querySelectorAll('[data-go]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var go = btn.getAttribute('data-go');
-        if (go === 'cancel') { overlay.remove(); return; }
-        overlay.remove();
-        setTimeout(function () { doShare(go); }, 80);
-      });
+    copyText(parts.full).then(function (ok) {
+      toast(ok
+        ? (en ? 'Copied — verse, book, and links' : '\u06a9\u067e\u06cc \u0634\u062f \u2014 \u0622\u06cc\u0647\u060c \u06a9\u062a\u0627\u0628 \u0648 \u0644\u06cc\u0646\u06a9')
+        : (en ? 'Copy failed' : '\u06a9\u067e\u06cc \u0646\u0634\u062f'));
     });
   }
 
@@ -302,27 +235,25 @@
     if (cp) cp.textContent = en ? 'Copy' : '\u06a9\u067e\u06cc';
   }
 
-  function bindCopyWithLink() {
-    var btn = document.getElementById('mb-copy');
-    if (!btn || btn.__stLinkCopy) return;
-    btn.__stLinkCopy = true;
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      doShare('copy');
-    }, true);
-  }
-
   function bindBible() {
     var btn = document.getElementById('mb-share');
     if (btn && !btn.__stShareBound) {
       btn.__stShareBound = true;
       btn.addEventListener('click', function (e) {
         e.preventDefault();
-        openSharePanel();
+        e.stopPropagation();
+        shareVerseNative();
       });
     }
-    bindCopyWithLink();
+    var copyBtn = document.getElementById('mb-copy');
+    if (copyBtn && !copyBtn.__stLinkCopy) {
+      copyBtn.__stLinkCopy = true;
+      copyBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        copyVerseWithLink();
+      }, true);
+    }
     setLabels();
   }
 
@@ -342,7 +273,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.ST_openVerseShare = openSharePanel;
-  window.ST_shareVerse = function (app) { doShare(app || 'more'); };
+  window.ST_openVerseShare = shareVerseNative;
+  window.ST_shareVerse = function () { shareVerseNative(); };
   window.ST_buildVerseShareParts = buildParts;
 })();
