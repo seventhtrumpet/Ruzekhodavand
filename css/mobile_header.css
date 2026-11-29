@@ -36,17 +36,25 @@
   #st-lang-flags .st-lang-flag { position: relative !important; z-index: 22 !important; }
 }
 
-/* One clearly visible flag per language, above its language label. */
+/* One clearly visible flag per language */
 #st-lang-flags { gap: .18rem !important; align-items: center !important; }
 #st-lang-flags .st-lang-flag { width: auto !important; min-width: 3.2rem !important; padding: .12rem .16rem !important; gap: .1rem !important; }
 #st-lang-flags .st-flag-svg { width: 1.55rem !important; height: 0.95rem !important; display: block !important; }
 #st-lang-flags .st-lang-label { font-size: .62rem !important; line-height: 1.1 !important; }
 
-/* Header language area contains exactly one compact selector */
-.header .header-actions > *:not(#st-lang-flags) { display: none !important; }
+/* Keep language flags + Back button visible in header-actions */
+.header .header-actions > *:not(#st-lang-flags):not(#page-back) { display: none !important; }
 .header .header-actions #st-lang-flags { display: inline-flex !important; }
+.header .header-actions #page-back,
+#page-back.page-back {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative !important;
+  z-index: 25 !important;
+}
 
-/* KILL-SECOND-FLAG: only one SVG flag per language button */
+/* KILL-SECOND-FLAG */
 #st-lang-flags .st-lang-flag .st-lang-label::before,
 #st-lang-flags .st-lang-flag .st-lang-label::after,
 #st-lang-flags .st-lang-emoji {
