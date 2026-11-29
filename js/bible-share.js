@@ -1,10 +1,6 @@
-/* Share panel: verse first + tappable link + OG profile; WA / TG / Signal / Photo / More
-   Daily verse on home page is handled only by daily-bread-status.js */
+/* Bible share: verse + book + ref + tappable URL (OG profile preview) */
 (function () {
   var SITE = 'https://seventhtrumpet.org';
-  var SOCIAL = {
-    telegram: 'https://t.me/share/url?url='
-  };
 
   function isEn() {
     try {
@@ -16,35 +12,73 @@
     return isEn() ? 'Seventh Trumpet' : '\u0634\u06cc\u067e\u0648\u0631 \u0647\u0641\u062a\u0645';
   }
 
+  function stripNum(s) {
+    return String(s || '').replace(/^\d+\s*/, '').trim();
+  }
+
+  function bookName() {
+    try {
+      var btn = document.getElementById('mb-ref');
+      if (btn) {
+        var t = (btn.textContent || '').trim();
+        if (t && t !== '\u2014' && t !== '\u2014') {
+          var m = t.match(/^(.+?)\s+\d/);
+          if (m) return m[1].trim();
+          return t;
+        }
+      }
+    } catch (e) {}
+    try {
+      var h = document.getElementById('bible-heading');
+      if (h && (h.textContent || '').trim()) return (h.textContent || '').trim();
+    } catch (e2) {}
+    return '';
+  }
+
   function getShareRoute() {
     var params = new URLSearchParams();
     try {
-      var saved = JSON.parse(localStorage.getItem('cog_bible_share_route') || 'null');
-      if (saved && Number(saved.bookId) > 0 && Number(saved.chapter) > 0) {
-        params.set('b', String(saved.bookId));
-        params.set('c', String(saved.chapter));
-        params.set('v', String(Number(saved.verse) > 0 ? Number(saved.verse) : 1));
+      var saved = JSON.parse(localStorage.getItem('cog_bible_state') || localStorage.getItem('cog_bible_share_route') || 'null');
+      if (saved) {
+        var b = saved.bookId || saved.b || saved.book;
+        var c = saved.chapter || saved.c;
+        var v = saved.verse || saved.v;
+        if (Number(b) > 0) params.set('b', String(b));
+        if (Number(c) > 0) params.set('c', String(c));
+        if (Number(v) > 0) params.set('v', String(v));
       }
     } catch (e) {}
     try {
       var incoming = new URLSearchParams(window.location.search);
-      ['b','book','c','chapter','v','verse','lang','version','slug'].forEach(function (key) {
-        if (incoming.has(key)) params.set(key, incoming.get(key));
+      ['b', 'book', 'c', 'chapter', 'v', 'verse', 'lang', 'version', 'slug'].forEach(function (key) {
+        if (incoming.has(key)) {
+          var out = key === 'book' ? 'b' : key === 'chapter' ? 'c' : key === 'verse' ? 'v' : key;
+          params.set(out, incoming.get(key));
+        }
       });
     } catch (e2) {}
+    try {
+      var sel = document.querySelector('.mb-verse.selected');
+      if (sel) {
+        if (sel.getAttribute('data-chapter')) params.set('c', sel.getAttribute('data-chapter'));
+        if (sel.getAttribute('data-verse')) params.set('v', sel.getAttribute('data-verse'));
+      }
+    } catch (e3) {}
     return params;
   }
 
   function versePayload() {
-    var text = '', ref = '';
+    var text = '';
+    var ref = '';
+    var book = bookName();
     try {
       var selected = document.querySelectorAll('.mb-verse.selected');
       if (selected.length) {
         var lines = [];
         selected.forEach(function (el) {
-          lines.push((el.textContent || '').replace(/^\\d+\\s*/, '').trim());
+          lines.push(stripNum(el.textContent || ''));
         });
-        text = lines.join('\\n');
+        text = lines.join('\n');
         var first = selected[0];
         var last = selected[selected.length - 1];
         var ch = first.getAttribute('data-chapter') || '';
@@ -59,7 +93,7 @@
       var routeVerse = route.get('v') || route.get('verse');
       if (routeChapter && routeVerse) {
         var linkedVerse = document.getElementById('v-' + routeChapter + '-' + routeVerse);
-        if (linkedVerse) text = (linkedVerse.textContent || '').replace(/^\\d+\\s*/, '').trim();
+        if (linkedVerse) text = stripNum(linkedVerse.textContent || '');
         ref = routeChapter + ':' + routeVerse;
       }
     }
@@ -69,25 +103,25 @@
         if (vt) text = (vt.textContent || '').trim();
       } catch (e2) {}
     }
-    return { text: (text || '').trim(), ref: (ref || '').trim() };
+    var fullRef = '';
+    if (book && ref) fullRef = book + ' ' + ref;
+    else if (book) fullRef = book;
+    else if (ref) fullRef = ref;
+    return { text: (text || '').trim(), ref: (ref || '').trim(), book: book, fullRef: fullRef };
   }
 
   function sharePageUrl() {
     try {
-      var params = getShareRoute();
-      var route = params;
+      var route = getShareRoute();
       var lang = isEn() ? 'en' : 'fa';
       var version = '';
       try {
         version = localStorage.getItem(lang === 'en' ? 'cog_bible_en_version' : 'cog_bible_fa_version') || (lang === 'en' ? 'kjv' : 'opcb');
-      } catch (e) { version = lang === 'en' ? 'kjv' : 'opcb'; }
+      } catch (e) {
+        version = lang === 'en' ? 'kjv' : 'opcb';
+      }
       route.set('lang', lang);
       route.set('version', version);
-      var slug = '';
-      try {
-        slug = (window.__stBibleSlugByCanonicalId || {})[String(params.get('b') || params.get('book') || '')] || '';
-      } catch (e2) {}
-      if (slug) route.set('slug', slug);
       return SITE + '/bible.html?' + route.toString();
     } catch (e3) {}
     return SITE + '/bible.html?lang=' + (isEn() ? 'en' : 'fa');
@@ -97,13 +131,13 @@
     var p = versePayload();
     var pageUrl = sharePageUrl();
     var brand = brandLine();
-    var title = brand;
-    if (p.ref) title = p.ref + ' \u2014 ' + brand;
+    var title = p.fullRef ? (p.fullRef + ' \u2014 ' + brand) : brand;
 
     var textLines = [];
     if (p.text) textLines.push(p.text);
-    if (p.ref) textLines.push(p.ref);
-    textLines.push(brand);
+    if (p.fullRef) textLines.push(p.fullRef);
+    else if (p.ref) textLines.push(p.ref);
+    textLines.push(brand + ' | seventhtrumpet.org');
     textLines.push(pageUrl);
     var text = textLines.join('\n\n');
 
@@ -149,16 +183,27 @@
     var parts = buildParts();
     var en = isEn();
 
+    if (app === 'more' || app === 'system' || app === 'signal') {
+      if (navigator.share) {
+        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(parts.full).then(function (ok) {
+            if (ok) toast(en ? 'Copied — link included' : '\u06a9\u067e\u06cc \u0634\u062f \u2014 \u0644\u06cc\u0646\u06a9 \u0647\u0645 \u0647\u0633\u062a');
+          });
+        });
+      } else {
+        copyText(parts.full).then(function (ok) {
+          if (ok) toast(en ? 'Copied' : '\u06a9\u067e\u06cc \u0634\u062f');
+        });
+      }
+      return;
+    }
+
     if (app === 'wa') {
-      // Prefer the native Android share sheet with the generated profile-branded
-      // image attached and the verse + canonical passage URL as its caption.
-      // The visitor can then choose WhatsApp and "My Status".
-      if (typeof window.ST_sharePhoto === 'function') {
-        window.ST_sharePhoto(false, 'wa', {
-          text: parts.payload.text,
-          ref: parts.payload.ref,
-          url: parts.url,
-          title: parts.title
+      if (navigator.share) {
+        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          window.location.href = 'https://wa.me/?text=' + encodeURIComponent(parts.full);
         });
       } else {
         window.location.href = 'https://wa.me/?text=' + encodeURIComponent(parts.full);
@@ -168,32 +213,19 @@
 
     if (app === 'tg') {
       window.open(
-        SOCIAL.telegram + encodeURIComponent(parts.url) + '&text=' + encodeURIComponent(parts.text),
+        'https://t.me/share/url?url=' + encodeURIComponent(parts.url) + '&text=' + encodeURIComponent(parts.text),
         '_blank',
         'noopener'
       );
       return;
     }
 
-    if (app === 'signal') {
-      if (navigator.share) {
-        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          copyText(parts.full).then(function (ok) {
-            if (ok) toast(en ? 'Copied' : '\u06a9\u067e\u06cc \u0634\u062f');
-          });
-        });
-      } else {
-        copyText(parts.full);
-      }
-      return;
-    }
-
     if (app === 'photo') {
+      copyText(parts.full);
       if (typeof window.ST_sharePhoto === 'function') {
         window.ST_sharePhoto(false, 'ig', {
           text: parts.payload.text,
-          ref: parts.payload.ref,
+          ref: parts.payload.fullRef || parts.payload.ref,
           url: parts.url,
           title: parts.title
         });
@@ -203,15 +235,10 @@
       return;
     }
 
-    if (app === 'more' || app === 'system') {
-      if (navigator.share) {
-        navigator.share({ title: parts.title, text: parts.text, url: parts.url }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          copyText(parts.full);
-        });
-      } else {
-        copyText(parts.full);
-      }
+    if (app === 'copy') {
+      copyText(parts.full).then(function (ok) {
+        toast(ok ? (en ? 'Copied with link' : '\u06a9\u067e\u06cc \u0634\u062f \u0628\u0627 \u0644\u06cc\u0646\u06a9') : (en ? 'Copy failed' : '\u06a9\u067e\u06cc \u0646\u0634\u062f'));
+      });
       return;
     }
 
@@ -220,22 +247,18 @@
 
   function ensureCss() {
     if (document.getElementById('vshare-css')) return;
-    var s = document.createElement('style');
-    s.id = 'vshare-css';
-    s.textContent =
-      '.vshare-overlay{position:fixed;inset:0;z-index:5500;background:rgba(10,20,35,.45);display:flex;align-items:flex-end;justify-content:center;padding:1rem}' +
-      '.vshare-panel{width:100%;max-width:420px;background:#fff;border-radius:18px 18px 12px 12px;padding:1rem 1rem 1.2rem;box-shadow:0 -8px 32px rgba(0,0,0,.2)}' +
+    var st = document.createElement('style');
+    st.id = 'vshare-css';
+    st.textContent =
+      '.vshare-overlay{position:fixed;inset:0;z-index:5500;background:rgba(8,16,28,.55);display:flex;align-items:flex-end;justify-content:center;padding:1rem}' +
+      '.vshare-panel{width:100%;max-width:420px;background:#fff;border-radius:18px 18px 12px 12px;padding:1rem 1rem 1.2rem;box-shadow:0 -8px 30px rgba(0,0,0,.25)}' +
       'body.dark .vshare-panel{background:#152536;color:#e8eef5}' +
-      '.vshare-title{font-weight:800;font-size:1rem;margin:0 0 0.35rem}' +
-      '.vshare-hint{font-size:0.78rem;opacity:0.75;margin:0 0 0.85rem;line-height:1.4}' +
-      '.vshare-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.55rem}' +
-      '.vshare-btn{border:none;border-radius:12px;padding:0.75rem 0.5rem;font-family:inherit;font-weight:800;font-size:0.88rem;cursor:pointer;color:#fff}' +
-      '.vshare-btn.wa{background:#25D366}.vshare-btn.tg{background:#0088cc}' +
-      '.vshare-btn.signal{background:#3A76F0}.vshare-btn.photo{background:linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)}' +
-      '.vshare-btn.more{background:#0a2540;grid-column:1/-1}' +
-      '.vshare-cancel{margin-top:0.7rem;width:100%;border:1px solid #d0d7e0;background:transparent;border-radius:12px;padding:0.65rem;font-family:inherit;font-weight:700;cursor:pointer}' +
-      'body.dark .vshare-cancel{border-color:#2a3a4c;color:#dbe7f3}';
-    document.head.appendChild(s);
+      '.vshare-title{font-weight:800;font-size:1rem;margin:0 0 .75rem;text-align:center}' +
+      '.vshare-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}' +
+      '.vshare-grid button{border:1px solid #d0d7e0;background:#f5f7fa;border-radius:12px;padding:.7rem .5rem;font-family:inherit;font-weight:700;font-size:.88rem;cursor:pointer;color:#0a2540}' +
+      'body.dark .vshare-grid button{background:#1a2b3c;border-color:#2a3a4c;color:#e8eef5}' +
+      '.vshare-cancel{margin-top:.65rem;width:100%;border:none;background:transparent;color:#667;font-weight:700;padding:.55rem;cursor:pointer;font-family:inherit}';
+    document.head.appendChild(st);
   }
 
   function openSharePanel() {
@@ -247,17 +270,13 @@
     overlay.id = 'vshare-overlay';
     overlay.className = 'vshare-overlay';
     overlay.innerHTML =
-      '<div class="vshare-panel" role="dialog" aria-modal="true">' +
-      '<p class="vshare-title">' + (en ? 'Share' : '\u0627\u0634\u062a\u0631\u0627\u06a9') + '</p>' +
-      '<p class="vshare-hint">' +
-      (en ? 'Verse + tappable website link' : '\u0622\u06cc\u0647 + \u0644\u06cc\u0646\u06a9 \u0642\u0627\u0628\u0644 \u0644\u0645\u0633') +
-      '</p>' +
+      '<div class="vshare-panel" role="dialog" aria-label="Share">' +
+      '<div class="vshare-title">' + (en ? 'Share verse' : '\u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u06af\u0630\u0627\u0631\u06cc \u0622\u06cc\u0647') + '</div>' +
       '<div class="vshare-grid">' +
-      '<button type="button" class="vshare-btn wa" data-go="wa">WhatsApp</button>' +
-      '<button type="button" class="vshare-btn tg" data-go="tg">Telegram</button>' +
-      '<button type="button" class="vshare-btn signal" data-go="signal">Signal</button>' +
-      '<button type="button" class="vshare-btn photo" data-go="photo">' + (en ? 'Photo' : '\u0639\u06a9\u0633') + '</button>' +
-      '<button type="button" class="vshare-btn more" data-go="more">' + (en ? 'More apps' : '\u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627\u06cc \u0628\u06cc\u0634\u062a\u0631') + '</button>' +
+      '<button type="button" data-go="wa">' + (en ? 'WhatsApp' : '\u0648\u0627\u062a\u0633\u0627\u067e') + '</button>' +
+      '<button type="button" data-go="tg">' + (en ? 'Telegram' : '\u062a\u0644\u06af\u0631\u0627\u0645') + '</button>' +
+      '<button type="button" data-go="more">' + (en ? 'Share\u2026' : '\u0627\u0634\u062a\u0631\u0627\u06a9\u2026') + '</button>' +
+      '<button type="button" data-go="copy">' + (en ? 'Copy + link' : '\u06a9\u067e\u06cc + \u0644\u06cc\u0646\u06a9') + '</button>' +
       '</div>' +
       '<button type="button" class="vshare-cancel" data-go="cancel">' + (en ? 'Cancel' : '\u0644\u063a\u0648') + '</button>' +
       '</div>';
@@ -277,31 +296,46 @@
 
   function setLabels() {
     var en = isEn();
-    var label = en ? 'Share' : '\u0627\u0634\u062a\u0631\u0627\u06a9';
     var mb = document.getElementById('mb-share');
-    if (mb) mb.textContent = label;
+    if (mb) mb.textContent = en ? 'Share' : '\u0627\u0634\u062a\u0631\u0627\u06a9';
+    var cp = document.getElementById('mb-copy');
+    if (cp) cp.textContent = en ? 'Copy' : '\u06a9\u067e\u06cc';
   }
 
-  function bindDaily() {
-    var old = document.getElementById('daily-share');
-    if (old) try { old.remove(); } catch (e) {}
+  function bindCopyWithLink() {
+    var btn = document.getElementById('mb-copy');
+    if (!btn || btn.__stLinkCopy) return;
+    btn.__stLinkCopy = true;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      doShare('copy');
+    }, true);
   }
 
   function bindBible() {
     var btn = document.getElementById('mb-share');
-    if (!btn) return;
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      openSharePanel();
-    });
+    if (btn && !btn.__stShareBound) {
+      btn.__stShareBound = true;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        openSharePanel();
+      });
+    }
+    bindCopyWithLink();
     setLabels();
   }
 
   function boot() {
-    bindDaily();
+    try {
+      if (document.body && document.body.getAttribute('data-page') === 'bible') {
+        var old = document.getElementById('daily-share');
+        if (old) old.remove();
+      }
+    } catch (e) {}
     bindBible();
-    setTimeout(bindDaily, 500);
-    setTimeout(setLabels, 400);
+    setTimeout(bindBible, 400);
+    setTimeout(bindBible, 1200);
     window.addEventListener('cog-lang-changed', setLabels);
   }
 
@@ -310,4 +344,5 @@
 
   window.ST_openVerseShare = openSharePanel;
   window.ST_shareVerse = function (app) { doShare(app || 'more'); };
+  window.ST_buildVerseShareParts = buildParts;
 })();
