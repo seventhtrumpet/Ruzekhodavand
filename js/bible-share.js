@@ -1,8 +1,5 @@
-/* Bible share — EXACT same share model as Fresh Bread / Daily Status
-   navigator.share({ text: verse+ref+brand, url: homepage })
-   → WhatsApp shows profile photo + tappable site card
-   Do NOT put extra URLs in text (breaks the OG card).
-   Use www. to avoid 308 redirect (faster OG preview). */
+/* Bible share — instant WhatsApp path (no wait for system preview/upload)
+   Text + homepage URL only → profile OG card; wa.me opens immediately */
 (function () {
   var SITE = 'https://www.seventhtrumpet.org/';
 
@@ -72,8 +69,7 @@
     } catch (e) {}
 
     if (!text) {
-      var chapter = '';
-      var verse = '';
+      var chapter = '', verse = '';
       try {
         var st = JSON.parse(localStorage.getItem('cog_bible_state') || '{}');
         chapter = String(st.chapter || st.c || '');
@@ -118,16 +114,15 @@
   function buildSharePayload() {
     var data = verseData();
     if (!data.text) return null;
-
     var textParts = [data.text];
     if (data.ref) textParts.push(data.ref);
     textParts.push(brand());
-
+    var body = textParts.join('\n\n');
     return {
       title: brand(),
-      text: textParts.join('\n\n'),
+      text: body,
       url: SITE,
-      full: textParts.join('\n\n') + '\n\n' + SITE
+      full: body + '\n\n' + SITE
     };
   }
 
@@ -152,17 +147,20 @@
       return;
     }
 
+    try {
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
+      return;
+    } catch (e) {}
+
     if (navigator.share) {
       navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
-        catch (e) { copyFallback(p.full); }
+        copyFallback(p.full);
       });
       return;
     }
 
-    try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
-    catch (e) { copyFallback(p.full); }
+    copyFallback(p.full);
   }
 
   function setLabels() {
