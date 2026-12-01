@@ -1,9 +1,10 @@
 /* Bible share — EXACT same share model as Fresh Bread / Daily Status
    navigator.share({ text: verse+ref+brand, url: homepage })
    → WhatsApp shows profile photo + tappable site card
-   Do NOT put extra URLs in text (breaks the OG card). */
+   Do NOT put extra URLs in text (breaks the OG card).
+   Use www. to avoid 308 redirect (faster OG preview). */
 (function () {
-  var SITE = 'https://seventhtrumpet.org/';
+  var SITE = 'https://www.seventhtrumpet.org/';
 
   function isEn() {
     try {
@@ -53,7 +54,6 @@
     var ref = '';
     var book = bookName();
 
-    // 1) Explicitly selected verses
     try {
       var selected = document.querySelectorAll('.mb-verse.selected');
       if (selected.length) {
@@ -71,7 +71,6 @@
       }
     } catch (e) {}
 
-    // 2) Current position from localStorage / URL / bar
     if (!text) {
       var chapter = '';
       var verse = '';
@@ -96,7 +95,6 @@
       }
     }
 
-    // 3) First verse on screen as last resort
     if (!text) {
       try {
         var firstVerse = document.querySelector('.mb-verse');
@@ -117,7 +115,6 @@
     return { text: (text || '').trim(), ref: fullRef };
   }
 
-  /* Same shape as daily-bread-status.js buildSharePayload */
   function buildSharePayload() {
     var data = verseData();
     if (!data.text) return null;
