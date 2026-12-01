@@ -102,17 +102,20 @@
       return;
     }
 
+    try {
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
+      return;
+    } catch (e0) {}
+
     if (navigator.share) {
       navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
-        catch (e) { copyFallback(p.full); }
+        copyFallback(p.full);
       });
       return;
     }
 
-    try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
-    catch (e) { copyFallback(p.full); }
+    copyFallback(p.full);
   }
 
   window.ST_shareFreshBread = shareFreshBread;

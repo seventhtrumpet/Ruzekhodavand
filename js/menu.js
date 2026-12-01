@@ -133,10 +133,9 @@
   loadScript('js/text_size.js', 'data-text-size');
   loadScript('js/profile_bg.js', 'data-profile-bg');
   loadScript('js/share.js', 'data-share');
-  loadScript('js/bible-share.js?v=share-link-profile-20261129', 'data-bible-share');
-  loadScript('js/bible-share-photo.js?v=fix8', 'data-bible-share-photo');
+  loadScript('js/bible-share.js?v=instant-wa-20261202', 'data-bible-share');
+  /* bible-share-photo removed from global boot — was slowing share */
   loadScript('js/page-share.js?v=fix8', 'data-page-share');
-  loadScript('js/page_back.js?v=back-btn-20261129', 'data-page-back');
   loadScript('js/page_back.js?v=back-btn-20261129', 'data-page-back');
   loadScript('js/fixed_header.js', 'data-fixed-header');
   loadScript('js/bible_bar_fix.js', 'data-bible-bar-fix');
