@@ -1,5 +1,4 @@
-/* Bible share — instant WhatsApp path (no wait for system preview/upload)
-   Text + homepage URL only → profile OG card; wa.me opens immediately */
+/* Bible share — system share sheet (any app) + OG profile via homepage URL */
 (function () {
   var SITE = 'https://www.seventhtrumpet.org/';
 
@@ -129,14 +128,86 @@
   function copyFallback(text) {
     var en = isEn();
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
+      return navigator.clipboard.writeText(text).then(function () {
         alert(en ? 'Verse and website link copied.' : '\u0622\u06cc\u0647 \u0648 \u0644\u06cc\u0646\u06a9 \u0648\u0628\u200c\u0633\u0627\u06cc\u062a \u06a9\u067e\u06cc \u0634\u062f.');
+        return true;
       }).catch(function () {
         try { prompt(en ? 'Copy:' : '\u06a9\u067e\u06cc:', text); } catch (e) {}
+        return false;
       });
-    } else {
-      try { prompt(en ? 'Copy:' : '\u06a9\u067e\u06cc:', text); } catch (e) {}
     }
+    try { prompt(en ? 'Copy:' : '\u06a9\u067e\u06cc:', text); } catch (e) {}
+    return Promise.resolve(false);
+  }
+
+  function ensureCss() {
+    if (document.getElementById('vshare-css')) return;
+    var st = document.createElement('style');
+    st.id = 'vshare-css';
+    st.textContent =
+      '.vshare-overlay{position:fixed;inset:0;z-index:5500;background:rgba(8,16,28,.5);display:flex;align-items:flex-end;justify-content:center;padding:1rem}' +
+      '.vshare-panel{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:1rem;box-shadow:0 -8px 30px rgba(0,0,0,.2)}' +
+      'body.dark .vshare-panel{background:#152536;color:#e8eef5}' +
+      '.vshare-title{font-weight:800;text-align:center;margin:0 0 .75rem}' +
+      '.vshare-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}' +
+      '.vshare-grid button{border:1px solid #d0d7e0;background:#f5f7fa;border-radius:12px;padding:.75rem .5rem;font-family:inherit;font-weight:700;cursor:pointer;color:#0a2540}' +
+      'body.dark .vshare-grid button{background:#1a2b3c;border-color:#2a3a4c;color:#e8eef5}' +
+      '.vshare-cancel{margin-top:.6rem;width:100%;border:none;background:transparent;color:#667;font-weight:700;padding:.5rem;font-family:inherit;cursor:pointer}';
+    document.head.appendChild(st);
+  }
+
+  function openFallbackPanel(p) {
+    ensureCss();
+    var old = document.getElementById('vshare-overlay');
+    if (old) old.remove();
+    var en = isEn();
+    var ov = document.createElement('div');
+    ov.id = 'vshare-overlay';
+    ov.className = 'vshare-overlay';
+    ov.innerHTML =
+      '<div class="vshare-panel" role="dialog">' +
+      '<div class="vshare-title">' + (en ? 'Share verse' : '\u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u06af\u0630\u0627\u0631\u06cc \u0622\u06cc\u0647') + '</div>' +
+      '<div class="vshare-grid">' +
+      '<button type="button" data-go="system">' + (en ? 'More apps\u2026' : '\u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627\u06cc \u0628\u06cc\u0634\u062a\u0631\u2026') + '</button>' +
+      '<button type="button" data-go="wa">WhatsApp</button>' +
+      '<button type="button" data-go="tg">Telegram</button>' +
+      '<button type="button" data-go="copy">' + (en ? 'Copy + link' : '\u06a9\u067e\u06cc + \u0644\u06cc\u0646\u06a9') + '</button>' +
+      '</div>' +
+      '<button type="button" class="vshare-cancel" data-go="cancel">' + (en ? 'Cancel' : '\u0644\u063a\u0648') + '</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    ov.querySelectorAll('[data-go]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var go = btn.getAttribute('data-go');
+        ov.remove();
+        if (go === 'cancel') return;
+        if (go === 'wa') {
+          window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
+          return;
+        }
+        if (go === 'tg') {
+          window.open(
+            'https://t.me/share/url?url=' + encodeURIComponent(p.url) + '&text=' + encodeURIComponent(p.text),
+            '_blank',
+            'noopener'
+          );
+          return;
+        }
+        if (go === 'copy') {
+          copyFallback(p.full);
+          return;
+        }
+        // system again
+        if (navigator.share) {
+          navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function () {
+            copyFallback(p.full);
+          });
+        } else {
+          copyFallback(p.full);
+        }
+      });
+    });
   }
 
   function shareBibleVerse() {
@@ -147,20 +218,17 @@
       return;
     }
 
-    try {
-      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
-      return;
-    } catch (e) {}
-
+    // Primary: phone system share sheet (WhatsApp, Telegram, Signal, Messages, \u2026)
     if (navigator.share) {
       navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        copyFallback(p.full);
+        openFallbackPanel(p);
       });
       return;
     }
 
-    copyFallback(p.full);
+    // Desktop / old browsers: small chooser
+    openFallbackPanel(p);
   }
 
   function setLabels() {

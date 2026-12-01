@@ -1,6 +1,4 @@
-/* Fresh Bread share — OG profile card + tappable link (no image file).
-   This is the only Daily Bread share button on the home page.
-   Use www. to avoid 308 redirect (faster OG preview). */
+/* Fresh Bread share — system share sheet (any app) + OG profile via homepage URL */
 (function () {
   var SITE = 'https://www.seventhtrumpet.org/';
   var BUTTON_ID = 'daily-status-share-card';
@@ -102,20 +100,18 @@
       return;
     }
 
-    try {
-      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
-      return;
-    } catch (e0) {}
-
+    // System share sheet: WhatsApp, Telegram, Signal, SMS, \u2026
     if (navigator.share) {
       navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function (err) {
         if (err && err.name === 'AbortError') return;
-        copyFallback(p.full);
+        try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
+        catch (e) { copyFallback(p.full); }
       });
       return;
     }
 
-    copyFallback(p.full);
+    try { window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full); }
+    catch (e) { copyFallback(p.full); }
   }
 
   window.ST_shareFreshBread = shareFreshBread;
