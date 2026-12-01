@@ -3,7 +3,10 @@
   if (window.__mbSearchLoader) return;
   window.__mbSearchLoader = true;
 
-  var URLS = ['/js/bible_search_engine.js'];
+  var URLS = [
+    'https://cdn.jsdelivr.net/gh/seventhtrumpet/Ruzekhodavand@9c8acefa30/js/bible_search.js',
+    'https://raw.githubusercontent.com/seventhtrumpet/Ruzekhodavand/9c8acefa30/js/bible_search.js'
+  ];
 
   var PATCH_TO = [
     'function placeSearch() {',
@@ -47,7 +50,7 @@
     '    var versionHeight = activeVersion ? Math.max(activeVersion.offsetHeight || 0, 48) : 0;',
     '    var headerH = header ? (header.offsetHeight || 56) : 56;',
     '    var barH = bar ? (bar.offsetHeight || 48) : 48;',
-    '    var stackH = headerH + barH + searchHeight + versionHeight + 20;',
+    '    var stackH = headerH + barH + searchHeight + versionHeight + 36;',
     '    var spacer = document.getElementById("bible-version-spacer");',
     '    if (!spacer) {',
     '      spacer = document.createElement("div");',
