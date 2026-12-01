@@ -1,15 +1,13 @@
 /* Site-wide share photo – faster version
-   Preloads logo + pre-generates the image so Photo is almost instant */
+   Loads profile from OG image URL (cached) + smaller canvas */
 (function () {
-  var SITE = 'https://seventhtrumpet.org';
-  var W = 1080, H = 1350;
+  var SITE = 'https://www.seventhtrumpet.org';
+  var PROFILE = 'https://iili.io/n8MSJBp.jpg';
+  var W = 720, H = 900;
 
-  // Cache of the last generated photo
-  var lastCache = {
-    key: null,
-    blob: null,
-    dataUrl: null
-  };
+  var lastCache = { key: null, blob: null, dataUrl: null };
+  var logoImg = null;
+  var logoPromise = null;
 
   function isEn() {
     try {
@@ -68,45 +66,32 @@
     return lines;
   }
 
-  // ---------- Logo preload (starts immediately) ----------
-  var logoImg = null;
-  var logoPromise = null;
-
   function preloadLogo() {
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) return Promise.resolve(logoImg);
     if (logoPromise) return logoPromise;
     logoPromise = new Promise(function (resolve) {
-      var attempts = 0;
-      function load(src) {
-        if (!src) return resolve(null);
+      function load(src, next) {
+        if (!src) { if (next) return next(); return resolve(null); }
         var img = new Image();
+        img.crossOrigin = 'anonymous';
         img.onload = function () { logoImg = img; resolve(img); };
-        img.onerror = function () { resolve(null); };
+        img.onerror = function () { if (next) next(); else resolve(null); };
         img.src = src;
       }
-      function waitForSiteLogo() {
-        // logo_data.js assembles the real profile image asynchronously.
+      // Fast path: same cached profile image used for WhatsApp OG
+      load(PROFILE, function () {
         if (typeof window.ST_LOGO === 'string' && window.ST_LOGO.length > 200) {
           load(window.ST_LOGO);
-          return;
-        }
-        attempts++;
-        if (attempts < 60) {
-          setTimeout(waitForSiteLogo, 100);
         } else {
-          // Retain compatibility with older deployments that expose a standalone logo file.
-          load(SITE + '/logo.png');
+          resolve(null);
         }
-      }
-      waitForSiteLogo();
+      });
     });
     return logoPromise;
   }
 
-  // Start loading logo as early as possible
   preloadLogo();
 
-  // ---------- Canvas generation ----------
   function makeCanvas(payload) {
     return preloadLogo().then(function (logo) {
       var p = versePayload(payload);
@@ -115,15 +100,13 @@
       canvas.height = H;
       var ctx = canvas.getContext('2d');
 
-      // Background
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0a2540');
       g.addColorStop(1, '#163a5f');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
 
-      // Logo
-      var cx = W / 2, cy = 220, r = 110;
+      var cx = W / 2, cy = 150, r = 72;
       if (logo) {
         ctx.save();
         ctx.beginPath();
@@ -133,48 +116,45 @@
         ctx.drawImage(logo, cx - r, cy - r, r * 2, r * 2);
         ctx.restore();
         ctx.beginPath();
-        ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+        ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 4;
         ctx.stroke();
       }
 
-      // Verse text
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.direction = 'rtl';
-      var y = 420;
+      var y = 280;
 
       if (p.ref) {
-        ctx.font = '700 42px Vazirmatn, Tahoma, sans-serif';
+        ctx.font = '700 28px Vazirmatn, Tahoma, sans-serif';
         ctx.fillStyle = '#c9a227';
         ctx.fillText(p.ref, W / 2, y);
-        y += 70;
+        y += 46;
       }
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = '600 40px Vazirmatn, Tahoma, sans-serif';
-      var lines = wrapText(ctx, p.text || brand(), W - 120);
-      for (var i = 0; i < lines.length && i < 14; i++) {
+      ctx.font = '600 26px Vazirmatn, Tahoma, sans-serif';
+      var lines = wrapText(ctx, p.text || brand(), W - 80);
+      for (var i = 0; i < lines.length && i < 12; i++) {
         ctx.fillText(lines[i], W / 2, y);
-        y += 54;
+        y += 36;
       }
 
-      // Bottom bar
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(0, H - 160, W, 160);
+      ctx.fillRect(0, H - 110, W, 110);
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 34px Vazirmatn, Tahoma, sans-serif';
-      ctx.fillText('@seventhtrumpet.media', W / 2, H - 90);
-      ctx.font = '500 28px Vazirmatn, Tahoma, sans-serif';
+      ctx.font = '700 22px Vazirmatn, Tahoma, sans-serif';
+      ctx.fillText('@seventhtrumpet.media', W / 2, H - 60);
+      ctx.font = '500 18px Vazirmatn, Tahoma, sans-serif';
       ctx.fillStyle = '#9ec5ea';
-      ctx.fillText(siteUrl().replace('https://', ''), W / 2, H - 45);
+      ctx.fillText(siteUrl().replace('https://', ''), W / 2, H - 30);
 
       return canvas;
     });
   }
 
-  // ---------- Pre-generate & cache ----------
   function pregenerate(payload) {
     var p = versePayload(payload);
     var key = cacheKey(p);
@@ -182,41 +162,35 @@
 
     return makeCanvas(payload).then(function (canvas) {
       return new Promise(function (resolve) {
-        // Slightly lower quality = much faster on phones
         canvas.toBlob(function (blob) {
           if (!blob) return resolve(null);
-          var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          var dataUrl = canvas.toDataURL('image/jpeg', 0.68);
           lastCache = { key: key, blob: blob, dataUrl: dataUrl };
           resolve(lastCache);
-        }, 'image/jpeg', 0.82);
+        }, 'image/jpeg', 0.68);
       });
     });
   }
 
-  // Automatically pre-generate when the daily verse is ready
   function tryPregenerate() {
     var section = document.querySelector('.daily-verse, #daily-verse, .daily-verse-inner');
     if (!section) return;
-    // Small delay so the verse text is fully in the DOM
     setTimeout(function () {
       pregenerate(null).catch(function () {});
-    }, 600);
+    }, 800);
   }
 
-  // Run after page load and when language/verse changes
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', tryPregenerate);
   } else {
     tryPregenerate();
   }
-  // Also re-generate when user clicks “Another loaf”
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('verse-refresh')) {
       setTimeout(function () { pregenerate(null).catch(function () {}); }, 400);
     }
   });
 
-  // ---------- UI helpers ----------
   function ensureCss() {
     if (document.getElementById('st-photo-css')) return;
     var st = document.createElement('style');
@@ -270,18 +244,14 @@
       '<img class="st-photo-preview" alt="share" src="' + dataUrl + '" />' +
       '<p class="st-photo-hint">' +
       (isWhatsApp
-        ? (en ? 'Share the profile-branded picture with the verse and passage link. Choose WhatsApp, then My Status.' : '\u0639\u06a9\u0633 \u0647\u0645\u0631\u0627\u0647 \u0622\u06cc\u0647 \u0648 \u067e\u06cc\u0648\u0646\u062f \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f\u061b WhatsApp \u0648 \u0633\u067e\u0633 My Status \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f.')
-        : (en ? 'Share sends the photo + verse + a real tappable website link.' : '\u0627\u0634\u062a\u0631\u0627\u06a9: \u0639\u06a9\u0633 + \u0622\u06cc\u0647 + \u0644\u06cc\u0646\u06a9 \u0642\u0627\u0628\u0644\u0650 \u0644\u0645\u0633.')) +
+        ? (en ? 'Share the picture, then open WhatsApp Status if you want.' : '\u0639\u06a9\u0633 \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f.')
+        : (en ? 'Share sends the photo + verse + website link.' : '\u0627\u0634\u062a\u0631\u0627\u06a9: \u0639\u06a9\u0633 + \u0622\u06cc\u0647 + \u0644\u06cc\u0646\u06a9')) +
       '</p>' +
       '<div class="st-photo-actions">' +
       '<button type="button" class="st-photo-save" id="st-photo-share">' +
       (isWhatsApp ? (en ? 'Share to WhatsApp' : '\u0627\u0634\u062a\u0631\u0627\u06a9 \u062f\u0631 WhatsApp') : (en ? 'Share photo + link' : '\u0627\u0634\u062a\u0631\u0627\u06a9 \u0639\u06a9\u0633 + \u0644\u06cc\u0646\u06a9')) + '</button>' +
       '<button type="button" class="st-photo-save" id="st-photo-save">' +
       (en ? 'Save picture' : '\u0630\u062e\u06cc\u0631\u0647 \u0639\u06a9\u0633') + '</button>' +
-      (isWhatsApp ? '' : '<button type="button" class="st-photo-open" id="st-photo-open">' +
-      (isFb
-        ? (en ? 'Open Facebook' : '\u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0641\u06cc\u0633\u0628\u0648\u06a9')
-        : (en ? 'Open Instagram' : '\u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0627\u06cc\u0646\u0633\u062a\u0627\u06af\u0631\u0627\u0645')) + '</button>') +
       '<button type="button" class="st-photo-close" id="st-photo-close">' +
       (en ? 'Done' : '\u062a\u0645\u0627\u0645') + '</button>' +
       '</div></div>';
@@ -313,7 +283,7 @@
     if (shareBtn) shareBtn.onclick = function () {
       if (!doFileShare()) {
         if (isWhatsApp && payload) {
-          var fallbackText = (payload.text ? payload.text + '\\n\\n' : '') + (payload.ref ? payload.ref + '\\n' : '') + (payload.url || siteUrl());
+          var fallbackText = (payload.text ? payload.text + '\n\n' : '') + (payload.ref ? payload.ref + '\n' : '') + (payload.url || siteUrl());
           window.location.href = 'https://wa.me/?text=' + encodeURIComponent(fallbackText);
         } else {
           document.getElementById('st-photo-save').click();
@@ -328,11 +298,6 @@
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { try { a.remove(); } catch (e) {} }, 400);
-    };
-    var openSocialBtn = document.getElementById('st-photo-open');
-    if (openSocialBtn) openSocialBtn.onclick = function () {
-      if (isFb) window.open('https://www.facebook.com/', '_blank', 'noopener');
-      else window.open('https://www.instagram.com/seventhtrumpet.media', '_blank', 'noopener');
     };
     document.getElementById('st-photo-close').onclick = closePreview;
     ov.addEventListener('click', function (e) {
@@ -356,19 +321,16 @@
     document.getElementById('st-photo-close').onclick = closePreview;
   }
 
-  // Main entry point – uses cache if available so it is fast
   window.ST_sharePhoto = function (openIg, app, payload) {
     app = app || (openIg ? 'ig' : 'fb');
     var p = versePayload(payload || null);
     var key = cacheKey(p);
 
-    // If we already have the photo ready → show it immediately
     if (lastCache.key === key && lastCache.blob && lastCache.dataUrl) {
       showReady(lastCache.dataUrl, lastCache.blob, app, payload || null);
       return;
     }
 
-    // Otherwise generate now (still faster than before because logo is preloaded)
     showLoading();
     pregenerate(payload || null).then(function (pack) {
       if (pack && pack.dataUrl) {
@@ -376,8 +338,7 @@
       } else {
         showError();
       }
-    }).catch(function (error) {
-      try { console.error('Bible share image generation failed', error); } catch (logError) {}
+    }).catch(function () {
       showError();
     });
   };
