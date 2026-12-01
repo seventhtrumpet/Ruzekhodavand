@@ -25,7 +25,7 @@
       if (btn) {
         var t = (btn.textContent || '').trim();
         if (t && t !== '\u2014' && t !== '\u2014') {
-          var m = t.match(/^(.+?)\s+\d/);
+          var m = t.match(/^(.+?)\s+[\d\u06f0-\u06f9]/);
           if (m) return m[1].trim();
           return t;
         }
@@ -38,10 +38,22 @@
     return '';
   }
 
+  function parseRefFromBar() {
+    try {
+      var btn = document.getElementById('mb-ref');
+      var t = (btn && btn.textContent || '').trim();
+      var m = t.match(/(\d+)\s*:\s*(\d+)/);
+      if (m) return { chapter: m[1], verse: m[2] };
+    } catch (e) {}
+    return null;
+  }
+
   function verseData() {
     var text = '';
     var ref = '';
     var book = bookName();
+
+    // 1) Explicitly selected verses
     try {
       var selected = document.querySelectorAll('.mb-verse.selected');
       if (selected.length) {
@@ -59,30 +71,42 @@
       }
     } catch (e) {}
 
+    // 2) Current position from localStorage / URL / bar
     if (!text) {
+      var chapter = '';
+      var verse = '';
       try {
         var st = JSON.parse(localStorage.getItem('cog_bible_state') || '{}');
-        var c = st.chapter || st.c;
-        var v = st.verse || st.v;
-        if (c && v) {
-          var el = document.getElementById('v-' + c + '-' + v);
-          if (el) text = stripNum(el.textContent || '');
-          ref = c + ':' + v;
-        }
+        chapter = String(st.chapter || st.c || '');
+        verse = String(st.verse || st.v || '');
       } catch (e2) {}
-    }
-
-    if (!text) {
       try {
         var params = new URLSearchParams(location.search);
-        var c2 = params.get('c') || params.get('chapter');
-        var v2 = params.get('v') || params.get('verse');
-        if (c2 && v2) {
-          var el2 = document.getElementById('v-' + c2 + '-' + v2);
-          if (el2) text = stripNum(el2.textContent || '');
-          ref = c2 + ':' + v2;
-        }
+        if (!chapter) chapter = params.get('c') || params.get('chapter') || '';
+        if (!verse) verse = params.get('v') || params.get('verse') || '';
       } catch (e3) {}
+      if (!chapter || !verse) {
+        var bar = parseRefFromBar();
+        if (bar) { chapter = bar.chapter; verse = bar.verse; }
+      }
+      if (chapter && verse) {
+        var el = document.getElementById('v-' + chapter + '-' + verse);
+        if (el) text = stripNum(el.textContent || '');
+        ref = chapter + ':' + verse;
+      }
+    }
+
+    // 3) First verse on screen as last resort
+    if (!text) {
+      try {
+        var firstVerse = document.querySelector('.mb-verse');
+        if (firstVerse) {
+          text = stripNum(firstVerse.textContent || '');
+          var c = firstVerse.getAttribute('data-chapter') || '';
+          var v = firstVerse.getAttribute('data-verse') || '';
+          if (c && v) ref = c + ':' + v;
+        }
+      } catch (e4) {}
     }
 
     var fullRef = '';
@@ -127,7 +151,7 @@
     var p = buildSharePayload();
     var en = isEn();
     if (!p) {
-      alert(en ? 'Select a verse first, then Share.' : '\u0627\u0628\u062a\u062f\u0627 \u06cc\u06a9 \u0622\u06cc\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f\u060c \u0633\u067e\u0633 \u0627\u0634\u062a\u0631\u0627\u06a9.');
+      alert(en ? 'The verse is not ready yet. Please try again.' : '\u0622\u06cc\u0647 \u0647\u0646\u0648\u0632 \u0622\u0645\u0627\u062f\u0647 \u0646\u06cc\u0633\u062a. \u0644\u0637\u0641\u0627\u064b \u062f\u0648\u0628\u0627\u0631\u0647 \u062a\u0644\u0627\u0634 \u06a9\u0646\u06cc\u062f.');
       return;
     }
 
@@ -170,7 +194,7 @@
         e.stopImmediatePropagation();
         var p = buildSharePayload();
         if (!p) {
-          alert(isEn() ? 'Select a verse first.' : '\u0627\u0628\u062a\u062f\u0627 \u06cc\u06a9 \u0622\u06cc\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f.');
+          alert(isEn() ? 'The verse is not ready yet.' : '\u0622\u06cc\u0647 \u0647\u0646\u0648\u0632 \u0622\u0645\u0627\u062f\u0647 \u0646\u06cc\u0633\u062a.');
           return;
         }
         copyFallback(p.full);
