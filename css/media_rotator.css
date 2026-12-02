@@ -262,16 +262,16 @@
   .media-rotator-label { font-size: .68rem; margin-bottom: .3rem; }
   .media-rotator-card:not(.is-empty) {
     display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: 160px minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     align-items: center;
-    column-gap: .65rem;
-    min-height: 76px;
+    column-gap: .75rem;
+    min-height: 100px;
   }
   .media-rotator-media {
     grid-column: 1;
     grid-row: 1 / 3;
-    width: 112px;
+    width: 160px;
     aspect-ratio: 16 / 9;
     height: auto;
     min-height: 0;
