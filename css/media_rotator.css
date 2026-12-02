@@ -507,3 +507,51 @@
     transform: translate(-19px, 19px) scale(.94);
   }
 }
+
+
+/* Wider circular fan layout with a slower, softer carousel motion. */
+#media-rotator .media-rotator-stage {
+  margin-bottom: 28px;
+}
+#media-rotator .media-rotator-stack-card {
+  border-radius: 16px;
+  box-shadow: 0 12px 24px rgba(0,0,0,.32), 0 0 12px rgba(227,184,47,.16);
+  transition:
+    transform 1.05s cubic-bezier(.22,1,.36,1),
+    opacity 1.05s cubic-bezier(.22,1,.36,1),
+    filter 1.05s ease;
+}
+#media-rotator .media-rotator-stack-card.stack-one {
+  transform: translate3d(58px, 38px, 0) rotate(8deg) scale(.84);
+  opacity: .88;
+  filter: saturate(.9);
+}
+#media-rotator .media-rotator-stack-card.stack-two {
+  transform: translate3d(-58px, 38px, 0) rotate(-8deg) scale(.84);
+  opacity: .76;
+  filter: saturate(.82);
+}
+#media-rotator .media-rotator-card {
+  transition:
+    transform .95s cubic-bezier(.22,1,.36,1),
+    opacity .75s ease,
+    filter .95s ease;
+  will-change: transform, opacity, filter;
+}
+#media-rotator .media-rotator-card.is-sliding {
+  transform: translate3d(76px, -8px, 0) scale(.94) rotate(2deg);
+  opacity: 0;
+  filter: blur(2px);
+}
+@media (max-width: 600px) {
+  #media-rotator .media-rotator-stage { margin-bottom: 24px; }
+  #media-rotator .media-rotator-stack-card.stack-one {
+    transform: translate3d(38px, 28px, 0) rotate(7deg) scale(.87);
+  }
+  #media-rotator .media-rotator-stack-card.stack-two {
+    transform: translate3d(-38px, 28px, 0) rotate(-7deg) scale(.87);
+  }
+  #media-rotator .media-rotator-card.is-sliding {
+    transform: translate3d(54px, -5px, 0) scale(.96) rotate(1.5deg);
+  }
+}
