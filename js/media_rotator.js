@@ -214,9 +214,15 @@
 
   function next() {
     if (!items.length) return;
-    if (order.length === 0) order = shuffle(items.map(function (_, i) { return i; }));
-    idx = order.shift();
-    showItem(items[idx]);
+    if (!order.length || idx >= order.length - 1) {
+      order = shuffle(items.map(function (_, i) { return i; }));
+      // Avoid showing the same item at the boundary of two shuffled rounds.
+      if (order.length > 1 && order[0] === idx) order.push(order.shift());
+      idx = 0;
+    } else {
+      idx++;
+    }
+    showItem(items[order[idx]]);
   }
 
   function start() {
@@ -226,18 +232,19 @@
         card.classList.add('is-empty');
         card.classList.add('no-media');
         typeEl.textContent = '';
-        titleEl.textContent = lang() === 'fa' ? '\u0647\u0646\u0648\u0632 \u0631\u0633\u0627\u0646\u0647\u200c\u0627\u06cc \u0646\u06cc\u0633\u062a' : 'No media yet';
-        textEl.textContent = lang() === 'fa' ? '\u067e\u0633 \u0627\u0632 \u0627\u0646\u062a\u0634\u0627\u0631 \u062f\u0631 \u0627\u062f\u0645\u06cc\u0646\u060c \u0627\u06cc\u0646\u062c\u0627 \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.' : 'Posts will appear here after you publish them.';
+        titleEl.textContent = lang() === 'fa' ? '\\u0647\\u0646\\u0648\\u0632 \\u0631\\u0633\\u0627\\u0646\\u0647\\u200c\\u0627\\u06cc \\u0646\\u06cc\\u0633\\u062a' : 'No media yet';
+        textEl.textContent = lang() === 'fa' ? '\\u067e\\u0633 \\u0627\\u0632 \\u0627\\u0646\\u062a\\u0634\\u0627\\u0631 \\u062f\\u0631 \\u0627\\u062f\\u0645\\u06cc\\u0646\\u060c \\u0627\\u06cc\\u0646\\u062c\\u0627 \\u0646\\u0645\\u0627\\u06cc\\u0634 \\u062f\\u0627\\u062f\\u0647 \\u0645\\u06cc\\u200c\\u0634\\u0648\\u062f.' : 'Posts will appear here after you publish them.';
         mediaEl.innerHTML = '';
         card.classList.add('is-visible');
       }
       return;
     }
     if (card) card.classList.remove('is-empty');
-    order = [0];
+    order = shuffle(items.map(function (_, i) { return i; }));
     idx = 0;
-    showItem(items[0]);
+    showItem(items[order[idx]]);
     renderDots();
+    timer = setInterval(next, INTERVAL_MS);
   }
 
   function stop() {
@@ -280,25 +287,38 @@
     var today = dailyKey();
     var state = {};
     try { state = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}') || {}; } catch (e) {}
-    var todayId = state.id;
-    if (state.day === today && todayId) {
-      var current = pool.find(function (p) { return stablePostId(p) === todayId; });
-      if (current) return [current];
+    var byId = {};
+    pool.forEach(function (p) { byId[stablePostId(p)] = p; });
+
+    if (state.day === today && Array.isArray(state.ids)) {
+      var saved = state.ids.map(function (id) { return byId[String(id)]; }).filter(Boolean);
+      if (saved.length) return saved.slice(0, MAX_ITEMS);
     }
 
     var history = Array.isArray(state.history) ? state.history : [];
-    var chosen = null;
-    for (var keep = Math.min(RECENT_DAYS, history.length); keep >= 0 && !chosen; keep--) {
-      var excluded = history.slice(0, keep).map(function (x) { return String(x.id); });
-      chosen = pool.find(function (p) { return excluded.indexOf(stablePostId(p)) < 0; });
-    }
-    if (!chosen) chosen = pool[0];
+    var excluded = [];
+    history.slice(0, RECENT_DAYS).forEach(function (entry) {
+      if (entry && Array.isArray(entry.ids)) excluded = excluded.concat(entry.ids.map(String));
+      else if (entry && entry.id) excluded.push(String(entry.id));
+    });
 
-    var id = stablePostId(chosen);
-    var nextHistory = [{ day: today, id: id }]
+    var fresh = shuffle(pool.filter(function (p) {
+      return excluded.indexOf(stablePostId(p)) < 0;
+    }));
+    var selected = fresh.slice(0, MAX_ITEMS);
+    if (selected.length < Math.min(MAX_ITEMS, pool.length)) {
+      var selectedIds = selected.map(stablePostId);
+      var fill = shuffle(pool.filter(function (p) {
+        return selectedIds.indexOf(stablePostId(p)) < 0;
+      }));
+      selected = selected.concat(fill.slice(0, MAX_ITEMS - selected.length));
+    }
+
+    var ids = selected.map(stablePostId);
+    var nextHistory = [{ day: today, ids: ids }]
       .concat(history.filter(function (x) { return x && x.day !== today; })).slice(0, 14);
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: today, id: id, history: nextHistory })); } catch (e) {}
-    return [chosen];
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: today, ids: ids, history: nextHistory })); } catch (e) {}
+    return selected;
   }
 
   function applyPosts(list) {
