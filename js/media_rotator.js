@@ -114,9 +114,14 @@
   }
 
   function normalize(list) {
+    var seen = {};
     return (list || []).filter(function (p) {
       if (!p) return false;
-      return !!(pickTitle(p) || pickText(p) || mediaUrl(p));
+      if (!(pickTitle(p) || pickText(p) || mediaUrl(p))) return false;
+      var id = stablePostId(p);
+      if (seen[id]) return false;
+      seen[id] = true;
+      return true;
     });
   }
 
@@ -168,19 +173,24 @@
 
   function refreshStack() {
     if (!stageEl) return;
-    var currentIndex = order.length ? order[idx] : 0;
+    var currentPost = order.length ? items[order[idx]] : currentPost;
+    var shown = {};
+    if (currentPost) shown[stablePostId(currentPost)] = true;
     for (var n = 0; n < stackEls.length; n++) {
       var nextPosition = (idx + n + 1) % Math.max(order.length, 1);
-      var post = items[order[nextPosition]];
-      var src = post ? previewUrl(post) : '';
+      var post = order.length ? items[order[nextPosition]] : null;
+      var postId = post ? stablePostId(post) : '';
+      var src = post && !shown[postId] ? previewUrl(post) : '';
       var img = stackEls[n].querySelector('img');
       if (img) {
         if (src) {
+          shown[postId] = true;
           img.src = src;
           img.alt = pickTitle(post);
           stackEls[n].style.display = '';
         } else {
           img.removeAttribute('src');
+          img.alt = '';
           stackEls[n].style.display = 'none';
         }
       }
