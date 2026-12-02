@@ -163,6 +163,7 @@
     var text = pickText(p);
     var hasVisual = false;
 
+    card.classList.toggle('is-video', kind === 'video');
     card.classList.remove('is-visible');
     setTimeout(function () {
       typeEl.textContent = typeIcon(kind) + ' ' + typeLabel(kind);
