@@ -196,9 +196,9 @@
 
   function refreshStack() {
     if (!stageEl) return;
-    var currentPost = order.length ? items[order[idx]] : currentPost;
+    var featuredPost = order.length ? items[order[idx]] : currentPost;
     var shown = {};
-    if (currentPost) shown[stablePostId(currentPost)] = true;
+    if (featuredPost) shown[stablePostId(featuredPost)] = true;
     for (var n = 0; n < stackEls.length; n++) {
       var nextPosition = (idx + n + 1) % Math.max(order.length, 1);
       var post = order.length ? items[order[nextPosition]] : null;
