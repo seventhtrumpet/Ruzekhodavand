@@ -522,12 +522,12 @@
     filter 1.05s ease;
 }
 #media-rotator .media-rotator-stack-card.stack-one {
-  transform: translate3d(58px, 38px, 0) rotate(8deg) scale(.84);
+  transform: translate3d(-58px, 38px, 0) rotate(-8deg) scale(.84);
   opacity: .88;
   filter: saturate(.9);
 }
 #media-rotator .media-rotator-stack-card.stack-two {
-  transform: translate3d(-58px, 38px, 0) rotate(-8deg) scale(.84);
+  transform: translate3d(-108px, 25px, 0) rotate(-15deg) scale(.78);
   opacity: .76;
   filter: saturate(.82);
 }
@@ -546,10 +546,10 @@
 @media (max-width: 600px) {
   #media-rotator .media-rotator-stage { margin-bottom: 24px; }
   #media-rotator .media-rotator-stack-card.stack-one {
-    transform: translate3d(38px, 28px, 0) rotate(7deg) scale(.87);
+    transform: translate3d(-38px, 28px, 0) rotate(-7deg) scale(.87);
   }
   #media-rotator .media-rotator-stack-card.stack-two {
-    transform: translate3d(-38px, 28px, 0) rotate(-7deg) scale(.87);
+    transform: translate3d(-72px, 20px, 0) rotate(-13deg) scale(.82);
   }
   #media-rotator .media-rotator-card.is-sliding {
     transform: translate3d(54px, -5px, 0) scale(.96) rotate(1.5deg);
@@ -583,7 +583,7 @@
   z-index: 2;
 }
 #media-rotator .media-rotator-stage.is-wheel-turning .media-rotator-stack-card.stack-two {
-  transform: translate3d(58px, 38px, 0) rotate(8deg) scale(.84);
+  transform: translate3d(-58px, 38px, 0) rotate(-8deg) scale(.84);
   opacity: .88;
   filter: none;
 }
@@ -592,7 +592,7 @@
     transform: translate3d(108%, -12%, 0) rotate(23deg) scale(.82);
   }
   #media-rotator .media-rotator-stage.is-wheel-turning .media-rotator-stack-card.stack-two {
-    transform: translate3d(38px, 28px, 0) rotate(7deg) scale(.87);
+    transform: translate3d(-38px, 28px, 0) rotate(-7deg) scale(.87);
   }
 }
 @media (prefers-reduced-motion: reduce) {
