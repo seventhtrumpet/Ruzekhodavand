@@ -242,6 +242,7 @@
       card.setAttribute('data-id', p.id || '');
       card.style.cursor = 'pointer';
       card.classList.remove('is-sliding');
+      if (stageEl) stageEl.classList.remove('is-wheel-turning');
       card.classList.add('is-visible');
       refreshStack();
       renderDots();
@@ -258,10 +259,11 @@
     } else {
       idx++;
     }
+    if (stageEl) stageEl.classList.add('is-wheel-turning');
     if (card) card.classList.add('is-sliding');
     setTimeout(function () {
       showItem(items[order[idx]]);
-    }, 420);
+    }, 980);
   }
 
   function start() {
