@@ -234,6 +234,7 @@
     if (renderTimer) clearTimeout(renderTimer);
     renderTimer = setTimeout(function () {
       renderTimer = null;
+      isTransitioning = false;
       typeEl.textContent = typeIcon(kind) + ' ' + typeLabel(kind);
       titleEl.textContent = title;
       textEl.textContent = text;
