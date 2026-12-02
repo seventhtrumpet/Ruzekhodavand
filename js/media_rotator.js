@@ -232,8 +232,8 @@
         card.classList.add('is-empty');
         card.classList.add('no-media');
         typeEl.textContent = '';
-        titleEl.textContent = lang() === 'fa' ? '\\u0647\\u0646\\u0648\\u0632 \\u0631\\u0633\\u0627\\u0646\\u0647\\u200c\\u0627\\u06cc \\u0646\\u06cc\\u0633\\u062a' : 'No media yet';
-        textEl.textContent = lang() === 'fa' ? '\\u067e\\u0633 \\u0627\\u0632 \\u0627\\u0646\\u062a\\u0634\\u0627\\u0631 \\u062f\\u0631 \\u0627\\u062f\\u0645\\u06cc\\u0646\\u060c \\u0627\\u06cc\\u0646\\u062c\\u0627 \\u0646\\u0645\\u0627\\u06cc\\u0634 \\u062f\\u0627\\u062f\\u0647 \\u0645\\u06cc\\u200c\\u0634\\u0648\\u062f.' : 'Posts will appear here after you publish them.';
+        titleEl.textContent = lang() === 'fa' ? 'هنوز رسانه‌ای نیست' : 'No media yet';
+        textEl.textContent = lang() === 'fa' ? 'پس از انتشار در ادمین، اینجا نمایش داده می‌شود.' : 'Posts will appear here after you publish them.';
         mediaEl.innerHTML = '';
         card.classList.add('is-visible');
       }
