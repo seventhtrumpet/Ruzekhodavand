@@ -1,8 +1,8 @@
 /* Home page rotating showcase — few items, random each visit, tap opens on Media page */
 (function () {
   var POSTS_KEY = 'cog_posts_v1';
-  var INTERVAL_MS = 4000;
-  var MAX_ITEMS = 5;
+  var INTERVAL_MS = 10000;
+  var MAX_ITEMS = 12;
   var card = null;
   var titleEl = null;
   var textEl = null;
