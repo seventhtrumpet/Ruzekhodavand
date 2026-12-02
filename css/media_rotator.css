@@ -369,3 +369,27 @@
     aspect-ratio: 16 / 9;
   }
 }
+
+
+/* Small play cue on featured video thumbnails. */
+#media-rotator .media-rotator-card.is-video .media-rotator-media::after {
+  content: "\25B6";
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding-left: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, .68);
+  border: 1.5px solid rgba(255, 255, 255, .9);
+  font-size: 17px;
+  line-height: 1;
+  pointer-events: none;
+}
