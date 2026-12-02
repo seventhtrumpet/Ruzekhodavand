@@ -1,7 +1,7 @@
 /* Home page rotating showcase — few items, random each visit, tap opens on Media page */
 (function () {
   var POSTS_KEY = 'cog_posts_v1';
-  var INTERVAL_MS = 10000;
+  var INTERVAL_MS = 5000;
   var MAX_ITEMS = 12;
   var card = null;
   var titleEl = null;
@@ -15,6 +15,10 @@
   var order = [];
   var idx = 0;
   var timer = null;
+  var transitionTimer = null;
+  var renderTimer = null;
+  var isTransitioning = false;
+  var appliedSignature = '';
   var currentPost = null;
 
   function lang() {
@@ -113,14 +117,33 @@
     }
   }
 
+  function mediaIdentity(p) {
+    var url = mediaUrl(p);
+    if (isYouTube(url)) {
+      var videoId = ytId(url);
+      if (videoId) return 'youtube:' + videoId;
+    }
+    if (url) {
+      try {
+        var parsed = new URL(url, window.location.href);
+        parsed.search = '';
+        parsed.hash = '';
+        return classify(p) + ':' + parsed.href.toLowerCase();
+      } catch (e) {
+        return classify(p) + ':' + url.split('?')[0].toLowerCase();
+      }
+    }
+    return 'post:' + stablePostId(p);
+  }
+
   function normalize(list) {
     var seen = {};
     return (list || []).filter(function (p) {
       if (!p) return false;
       if (!(pickTitle(p) || pickText(p) || mediaUrl(p))) return false;
-      var id = stablePostId(p);
-      if (seen[id]) return false;
-      seen[id] = true;
+      var identity = mediaIdentity(p);
+      if (seen[identity]) return false;
+      seen[identity] = true;
       return true;
     });
   }
@@ -208,7 +231,9 @@
 
     card.classList.toggle('is-video', kind === 'video');
     card.classList.remove('is-visible');
-    setTimeout(function () {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(function () {
+      renderTimer = null;
       typeEl.textContent = typeIcon(kind) + ' ' + typeLabel(kind);
       titleEl.textContent = title;
       textEl.textContent = text;
@@ -260,7 +285,8 @@
   }
 
   function next() {
-    if (!items.length) return;
+    if (!items.length || isTransitioning) return;
+    isTransitioning = true;
     if (!order.length || idx >= order.length - 1) {
       order = shuffle(items.map(function (_, i) { return i; }));
       // Avoid showing the same item at the boundary of two shuffled rounds.
@@ -271,13 +297,18 @@
     }
     if (stageEl) stageEl.classList.add('is-wheel-turning');
     if (card) card.classList.add('is-sliding');
-    setTimeout(function () {
+    if (transitionTimer) clearTimeout(transitionTimer);
+    transitionTimer = setTimeout(function () {
+      transitionTimer = null;
       showItem(items[order[idx]]);
     }, 980);
   }
 
   function start() {
     stop();
+    isTransitioning = false;
+    if (stageEl) stageEl.classList.remove('is-wheel-turning');
+    if (card) card.classList.remove('is-sliding');
     if (!items.length) {
       if (card) {
         card.classList.add('is-empty');
@@ -300,7 +331,12 @@
 
   function stop() {
     if (timer) clearInterval(timer);
+    if (transitionTimer) clearTimeout(transitionTimer);
+    if (renderTimer) clearTimeout(renderTimer);
     timer = null;
+    transitionTimer = null;
+    renderTimer = null;
+    isTransitioning = false;
   }
 
 
@@ -373,7 +409,11 @@
   }
 
   function applyPosts(list) {
-    items = chooseDailySubset(list);
+    var nextItems = chooseDailySubset(list);
+    var signature = nextItems.map(mediaIdentity).sort().join('|');
+    if (signature && signature === appliedSignature && timer) return;
+    items = nextItems;
+    appliedSignature = signature;
     if (card) card.classList.remove('is-empty');
     start();
   }
