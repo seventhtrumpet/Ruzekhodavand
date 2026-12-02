@@ -287,22 +287,20 @@
 
   function next() {
     if (!items.length || isTransitioning) return;
+    if (order.length < 2) return;
+
     isTransitioning = true;
-    if (!order.length || idx >= order.length - 1) {
-      order = shuffle(items.map(function (_, i) { return i; }));
-      // Avoid showing the same item at the boundary of two shuffled rounds.
-      if (order.length > 1 && stablePostId(items[order[0]]) === stablePostId(currentPost)) order.push(order.shift());
-      idx = 0;
-    } else {
-      idx++;
-    }
+    // Advance continuously; wrapping to the beginning must never stop the carousel.
+    idx = (idx + 1) % order.length;
+
     if (stageEl) stageEl.classList.add('is-wheel-turning');
     if (card) card.classList.add('is-sliding');
     if (transitionTimer) clearTimeout(transitionTimer);
+    // Match the 1.15s CSS wheel animation so the incoming preview finishes its move.
     transitionTimer = setTimeout(function () {
       transitionTimer = null;
       showItem(items[order[idx]]);
-    }, 980);
+    }, 1200);
   }
 
   function start() {
