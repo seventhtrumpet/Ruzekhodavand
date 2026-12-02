@@ -217,7 +217,7 @@
     if (!order.length || idx >= order.length - 1) {
       order = shuffle(items.map(function (_, i) { return i; }));
       // Avoid showing the same item at the boundary of two shuffled rounds.
-      if (order.length > 1 && order[0] === idx) order.push(order.shift());
+      if (order.length > 1 && stablePostId(items[order[0]]) === stablePostId(currentPost)) order.push(order.shift());
       idx = 0;
     } else {
       idx++;
