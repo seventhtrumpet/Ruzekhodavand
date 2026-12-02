@@ -9,6 +9,8 @@
   var typeEl = null;
   var mediaEl = null;
   var dotsEl = null;
+  var stageEl = null;
+  var stackEls = [];
   var items = [];
   var order = [];
   var idx = 0;
@@ -154,6 +156,37 @@
     window.location.href = 'media.html?play=' + encodeURIComponent(currentPost.id);
   }
 
+  function previewUrl(p) {
+    var u = mediaUrl(p);
+    if (isYouTube(u)) {
+      var id = ytId(u);
+      return id ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : '';
+    }
+    if (isImage(p, u)) return u;
+    return '';
+  }
+
+  function refreshStack() {
+    if (!stageEl) return;
+    var currentIndex = order.length ? order[idx] : 0;
+    for (var n = 0; n < stackEls.length; n++) {
+      var nextPosition = (idx + n + 1) % Math.max(order.length, 1);
+      var post = items[order[nextPosition]];
+      var src = post ? previewUrl(post) : '';
+      var img = stackEls[n].querySelector('img');
+      if (img) {
+        if (src) {
+          img.src = src;
+          img.alt = pickTitle(post);
+          stackEls[n].style.display = '';
+        } else {
+          img.removeAttribute('src');
+          stackEls[n].style.display = 'none';
+        }
+      }
+    }
+  }
+
   function showItem(p) {
     if (!card || !p) return;
     currentPost = p;
@@ -208,7 +241,9 @@
       card.setAttribute('tabindex', '0');
       card.setAttribute('data-id', p.id || '');
       card.style.cursor = 'pointer';
+      card.classList.remove('is-sliding');
       card.classList.add('is-visible');
+      refreshStack();
       renderDots();
     }, 180);
   }
@@ -223,7 +258,10 @@
     } else {
       idx++;
     }
-    showItem(items[order[idx]]);
+    if (card) card.classList.add('is-sliding');
+    setTimeout(function () {
+      showItem(items[order[idx]]);
+    }, 420);
   }
 
   function start() {
@@ -365,6 +403,22 @@
 
   function boot() {
     card = document.getElementById('media-rotator-card');
+    if (card) {
+      stageEl = document.createElement('div');
+      stageEl.className = 'media-rotator-stage';
+      card.parentNode.insertBefore(stageEl, card);
+      stageEl.appendChild(card);
+      for (var s = 0; s < 2; s++) {
+        var layer = document.createElement('div');
+        layer.className = 'media-rotator-stack-card ' + (s === 0 ? 'stack-one' : 'stack-two');
+        var preview = document.createElement('img');
+        preview.alt = '';
+        preview.loading = 'lazy';
+        layer.appendChild(preview);
+        stageEl.insertBefore(layer, card);
+        stackEls.push(layer);
+      }
+    }
     titleEl = document.getElementById('media-rotator-title');
     textEl = document.getElementById('media-rotator-text');
     typeEl = document.getElementById('media-rotator-type');
