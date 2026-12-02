@@ -1,8 +1,8 @@
-/* Home page daily media showcase — one featured video per day, avoiding recent repeats. */
+/* Home page rotating showcase — few items, random each visit, tap opens on Media page */
 (function () {
   var POSTS_KEY = 'cog_posts_v1';
-  var DAILY_KEY = 'cog_home_daily_feature_v1';
-  var RECENT_DAYS = 5;
+  var INTERVAL_MS = 4000;
+  var MAX_ITEMS = 5;
   var card = null;
   var titleEl = null;
   var textEl = null;
@@ -10,11 +10,17 @@
   var mediaEl = null;
   var dotsEl = null;
   var items = [];
+  var order = [];
+  var idx = 0;
+  var timer = null;
   var currentPost = null;
 
   function lang() {
-    try { return localStorage.getItem('cog_lang') || 'fa'; }
-    catch (e) { return 'fa'; }
+    try {
+      return localStorage.getItem('cog_lang') || 'fa';
+    } catch (e) {
+      return 'fa';
+    }
   }
 
   function pickTitle(p) {
@@ -25,18 +31,21 @@
 
   function pickText(p) {
     var L = lang();
-    var t = L === 'fa'
-      ? (p.desc_fa || p.desc_en || p.description || p.text || p.body || '')
-      : (p.desc_en || p.desc_fa || p.description || p.text || p.body || '');
-    t = String(t).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
-    return t.length > 160 ? t.slice(0, 157) + '\u2026' : t;
+    var t = '';
+    if (L === 'fa') t = p.desc_fa || p.desc_en || p.description || p.text || p.body || '';
+    else t = p.desc_en || p.desc_fa || p.description || p.text || p.body || '';
+    t = String(t).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 160) t = t.slice(0, 157) + '\u2026';
+    return t;
   }
 
   function mediaUrl(p) {
-    return String(p.externalUrl || p.dataUrl || p.fileUrl || p.url || '').trim();
+    return (p.externalUrl || p.dataUrl || p.fileUrl || p.url || '').trim();
   }
 
-  function isYouTube(url) { return /youtu\\.be|youtube\\.com/i.test(url || ''); }
+  function isYouTube(url) {
+    return /youtu\.be|youtube\.com/i.test(url || '');
+  }
 
   function ytId(url) {
     if (!url) return null;
@@ -54,30 +63,34 @@
   }
 
   function isAudio(p, url) {
-    return p.type === 'audio' || /\\.(mp3|wav|ogg|m4a|aac|flac)(\\?|$)/i.test(url || '') ||
-      /\\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(p.filename || '');
+    if (p.type === 'audio') return true;
+    return /\.(mp3|wav|ogg|m4a|aac|flac)(\?|$)/i.test(url || '') ||
+      /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(p.filename || '');
   }
 
   function isImage(p, url) {
-    return p.type === 'image' || p.type === 'photo' ||
-      /\\.(jpg|jpeg|png|gif|webp|avif)(\\?|$)/i.test(url || '') ||
+    if (p.type === 'image' || p.type === 'photo') return true;
+    return /\.(jpg|jpeg|png|gif|webp|avif)(\?|$)/i.test(url || '') ||
       (url && url.indexOf('data:image') === 0);
   }
 
   function isVideo(p, url) {
-    return p.type === 'video' || isYouTube(url) || /\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(url || '');
+    if (p.type === 'video') return true;
+    if (isYouTube(url)) return true;
+    return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || '');
   }
 
   function typeLabel(kind) {
+    var L = lang();
     var map = {
-      fa: { video: 'ویدئو', audio: 'صوت', image: 'عکس', text: 'متن', file: 'فایل' },
+      fa: { video: '\u0648\u06cc\u062f\u06cc\u0648', audio: '\u0635\u0648\u062a', image: '\u0639\u06a9\u0633', text: '\u0645\u062a\u0646', file: '\u0641\u0627\u06cc\u0644' },
       en: { video: 'Video', audio: 'Audio', image: 'Photo', text: 'Text', file: 'File' }
     };
-    return (map[lang()] || map.en)[kind] || kind;
+    return (map[L] || map.en)[kind] || kind;
   }
 
   function typeIcon(kind) {
-    return { video: '▶', audio: '♫', image: '🖼', text: '✉', file: '📄' }[kind] || '•';
+    return { video: '\u25b6', audio: '\u266a', image: '\ud83d\uddbc', text: '\u2709', file: '\ud83d\udcc4' }[kind] || '\u2022';
   }
 
   function classify(p) {
@@ -93,88 +106,51 @@
     try {
       var arr = JSON.parse(localStorage.getItem(POSTS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
+    } catch (e) {
+      return [];
+    }
   }
 
   function normalize(list) {
     return (list || []).filter(function (p) {
-      return p && (pickTitle(p) || pickText(p) || mediaUrl(p));
+      if (!p) return false;
+      return !!(pickTitle(p) || pickText(p) || mediaUrl(p));
     });
   }
 
-  function todayKey() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0');
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
   }
 
-  function readDailyState() {
-    try {
-      var s = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}');
-      return s && typeof s === 'object' ? s : {};
-    } catch (e) { return {}; }
-  }
-
-  function saveDailyState(s) {
-    try { localStorage.setItem(DAILY_KEY, JSON.stringify(s)); } catch (e) {}
-  }
-
-  function postDate(p) {
-    var value = p.createdAt || p.created_at || p.publishedAt || p.published_at ||
-      p.timestamp || p.date || p.updatedAt || p.updated_at;
-    if (value && typeof value.toDate === 'function') value = value.toDate();
-    if (value && typeof value === 'object' && typeof value.seconds === 'number') value = value.seconds * 1000;
-    if (typeof value === 'number') return value < 100000000000 ? value * 1000 : value;
-    var parsed = value ? Date.parse(value) : NaN;
-    return isNaN(parsed) ? 0 : parsed;
-  }
-
-  function sortNewestFirst(list) {
-    return list.map(function (post, index) {
-      return { post: post, index: index, date: postDate(post) };
-    }).sort(function (a, b) {
-      return (b.date - a.date) || (a.index - b.index);
-    }).map(function (entry) { return entry.post; });
-  }
-
-  function chooseDailyItem(list) {
+  function pickSubset(list) {
     var all = normalize(list);
-    if (!all.length) return null;
+    if (all.length <= MAX_ITEMS) return shuffle(all);
+    return shuffle(all).slice(0, MAX_ITEMS);
+  }
 
-    // Prefer videos. If the library has no videos, keep the homepage useful with other media.
-    var videos = all.filter(function (p) { return classify(p) === 'video'; });
-    var pool = sortNewestFirst(videos.length ? videos : all);
-    var state = readDailyState();
-    var today = todayKey();
-
-    // Keep today's choice stable across refreshes and cloud-sync updates.
-    if (state.day === today && state.id) {
-      var same = pool.find(function (p) { return String(p.id || '') === String(state.id); });
-      if (same) return same;
+  function renderDots() {
+    if (!dotsEl) return;
+    if (items.length < 2) {
+      dotsEl.innerHTML = '';
+      return;
     }
-
-    var history = Array.isArray(state.history) ? state.history : [];
-    var recentIds = history.slice(0, RECENT_DAYS).map(function (x) { return String(x.id); });
-    var chosen = pool.find(function (p) { return p.id && recentIds.indexOf(String(p.id)) < 0; });
-
-    // If there are fewer items than the repeat-avoidance window, relax the window
-    // only as much as necessary rather than getting stuck on one item.
-    if (!chosen) {
-      for (var keep = RECENT_DAYS - 1; keep >= 0 && !chosen; keep--) {
-        var excluded = history.slice(0, keep).map(function (x) { return String(x.id); });
-        chosen = pool.find(function (p) { return p.id && excluded.indexOf(String(p.id)) < 0; });
-      }
+    var n = items.length;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<span class="media-rotator-dot' + (i === (idx % n) ? ' active' : '') + '"></span>';
     }
-    if (!chosen) chosen = pool[0];
-
-    var nextHistory = [{ day: today, id: String(chosen.id || '') }]
-      .concat(history.filter(function (x) { return x && x.day !== today; })).slice(0, 14);
-    saveDailyState({ day: today, id: String(chosen.id || ''), history: nextHistory });
-    return chosen;
+    dotsEl.innerHTML = html;
   }
 
   function openCurrent() {
     if (!currentPost || !currentPost.id) return;
+    stop();
+    // Always go to Media page and auto-open this item
     window.location.href = 'media.html?play=' + encodeURIComponent(currentPost.id);
   }
 
@@ -201,12 +177,14 @@
           img.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
           img.alt = title;
           img.loading = 'lazy';
-          img.onerror = function () { img.remove(); card.classList.add('no-media'); };
+          img.onerror = function () {
+            img.remove();
+            card.classList.add('no-media');
+          };
           mediaEl.appendChild(img);
           hasVisual = true;
         }
-      } else if (kind === 'image' && url && (!url.startsWith('data:') ||
-          (url.indexOf('data:image') === 0 && url.length < 200000))) {
+      } else if (kind === 'image' && url && ((!url.startsWith('data:')) || (url.indexOf('data:image') === 0 && url.length < 200000))) {
         var im = document.createElement('img');
         im.src = url;
         im.alt = title;
@@ -214,45 +192,122 @@
         mediaEl.appendChild(im);
         hasVisual = true;
       } else if (kind === 'audio') {
-        mediaEl.innerHTML = '<div class="media-rotator-audio-icon" aria-hidden="true">♫</div>';
+        mediaEl.innerHTML = '<div class="media-rotator-audio-icon" aria-hidden="true">\u266a</div>';
         hasVisual = true;
       } else if (kind === 'text') {
-        mediaEl.innerHTML = '<div class="media-rotator-quote" aria-hidden="true">“</div>';
+        mediaEl.innerHTML = '<div class="media-rotator-quote" aria-hidden="true">\u201c</div>';
         hasVisual = true;
       }
 
       if (hasVisual) card.classList.remove('no-media');
       else card.classList.add('no-media');
+
       card.removeAttribute('href');
-      card.setAttribute('role', 'link');
+      card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.setAttribute('data-id', p.id || '');
       card.style.cursor = 'pointer';
-      if (dotsEl) dotsEl.innerHTML = '';
       card.classList.add('is-visible');
+      renderDots();
     }, 180);
   }
 
-  function applyPosts(list) {
-    items = normalize(list);
-    if (card) card.classList.remove('is-empty');
-    var selected = chooseDailyItem(items);
-    if (selected) {
-      showItem(selected);
-      return;
-    }
-    if (!card) return;
-    card.classList.add('is-empty', 'no-media', 'is-visible');
-    typeEl.textContent = '';
-    titleEl.textContent = lang() === 'fa' ? 'هنوز رسانه‌ای نیست' : 'No media yet';
-    textEl.textContent = lang() === 'fa'
-      ? 'پس از انتشار در مدیریت، اینجا نمایش داده می‌شود.'
-      : 'Posts will appear here after you publish them.';
-    mediaEl.innerHTML = '';
-    if (dotsEl) dotsEl.innerHTML = '';
-    currentPost = null;
+  function next() {
+    if (!items.length) return;
+    if (order.length === 0) order = shuffle(items.map(function (_, i) { return i; }));
+    idx = order.shift();
+    showItem(items[idx]);
   }
 
+  function start() {
+    stop();
+    if (!items.length) {
+      if (card) {
+        card.classList.add('is-empty');
+        card.classList.add('no-media');
+        typeEl.textContent = '';
+        titleEl.textContent = lang() === 'fa' ? '\u0647\u0646\u0648\u0632 \u0631\u0633\u0627\u0646\u0647\u200c\u0627\u06cc \u0646\u06cc\u0633\u062a' : 'No media yet';
+        textEl.textContent = lang() === 'fa' ? '\u067e\u0633 \u0627\u0632 \u0627\u0646\u062a\u0634\u0627\u0631 \u062f\u0631 \u0627\u062f\u0645\u06cc\u0646\u060c \u0627\u06cc\u0646\u062c\u0627 \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.' : 'Posts will appear here after you publish them.';
+        mediaEl.innerHTML = '';
+        card.classList.add('is-visible');
+      }
+      return;
+    }
+    if (card) card.classList.remove('is-empty');
+    order = [0];
+    idx = 0;
+    showItem(items[0]);
+    renderDots();
+  }
+
+  function stop() {
+    if (timer) clearInterval(timer);
+    timer = null;
+  }
+
+
+  // Select one video per local calendar day, keeping a short per-device repeat history.
+  var DAILY_KEY = 'cog_home_daily_feature_v1';
+  var RECENT_DAYS = 5;
+
+  function dailyKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  function stablePostId(p) {
+    return String(p.id || mediaUrl(p) || pickTitle(p));
+  }
+
+  function postTimestamp(p) {
+    var v = p.createdAt || p.created_at || p.publishedAt || p.published_at ||
+      p.timestamp || p.date || p.updatedAt || p.updated_at;
+    if (v && typeof v.toDate === 'function') v = v.toDate();
+    if (v && typeof v === 'object' && typeof v.seconds === 'number') v = v.seconds * 1000;
+    if (typeof v === 'number') return v < 100000000000 ? v * 1000 : v;
+    var n = v ? Date.parse(v) : 0;
+    return isNaN(n) ? 0 : n;
+  }
+
+  function chooseDailySubset(list) {
+    var all = normalize(list);
+    if (!all.length) return [];
+    var videos = all.filter(function (p) { return classify(p) === 'video'; });
+    var pool = videos.length ? videos : all;
+    pool = pool.slice().sort(function (a, b) { return postTimestamp(b) - postTimestamp(a); });
+
+    var today = dailyKey();
+    var state = {};
+    try { state = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}') || {}; } catch (e) {}
+    var todayId = state.id;
+    if (state.day === today && todayId) {
+      var current = pool.find(function (p) { return stablePostId(p) === todayId; });
+      if (current) return [current];
+    }
+
+    var history = Array.isArray(state.history) ? state.history : [];
+    var chosen = null;
+    for (var keep = Math.min(RECENT_DAYS, history.length); keep >= 0 && !chosen; keep--) {
+      var excluded = history.slice(0, keep).map(function (x) { return String(x.id); });
+      chosen = pool.find(function (p) { return excluded.indexOf(stablePostId(p)) < 0; });
+    }
+    if (!chosen) chosen = pool[0];
+
+    var id = stablePostId(chosen);
+    var nextHistory = [{ day: today, id: id }]
+      .concat(history.filter(function (x) { return x && x.day !== today; })).slice(0, 14);
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify({ day: today, id: id, history: nextHistory })); } catch (e) {}
+    return [chosen];
+  }
+
+  function applyPosts(list) {
+    items = chooseDailySubset(list);
+    if (card) card.classList.remove('is-empty');
+    start();
+  }
+
+  // Refresh the home showcase whenever cloud sync updates the public media list.
   window.refreshMediaRotator = function (list) {
     applyPosts(Array.isArray(list) ? list : loadLocal());
   };
@@ -265,7 +320,9 @@
     applyPosts(loadLocal());
     function tryCloud() {
       if (typeof window.pullMediaFromCloud === 'function') {
-        window.pullMediaFromCloud().then(function () { applyPosts(loadLocal()); }).catch(function () {});
+        window.pullMediaFromCloud().then(function () {
+          applyPosts(loadLocal());
+        }).catch(function () {});
         return;
       }
       try {
@@ -294,6 +351,7 @@
     dotsEl = document.getElementById('media-rotator-dots');
     if (!card) return;
     initFromSources();
+
     card.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -305,8 +363,16 @@
         openCurrent();
       }
     });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stop();
+      else if (items.length) start();
+    });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 })();
