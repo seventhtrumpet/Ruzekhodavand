@@ -66,30 +66,45 @@
     return lines;
   }
 
+  function waitForSiteLogo() {
+    return new Promise(function (resolve) {
+      var attempts = 0;
+      function check() {
+        if (typeof window.ST_LOGO === 'string' && window.ST_LOGO.length > 200) {
+          resolve(window.ST_LOGO);
+          return;
+        }
+        attempts += 1;
+        if (attempts >= 20) {
+          resolve(null);
+          return;
+        }
+        setTimeout(check, 100);
+      }
+      check();
+    });
+  }
+
   function preloadLogo() {
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) return Promise.resolve(logoImg);
     if (logoPromise) return logoPromise;
-    logoPromise = new Promise(function (resolve) {
-      function load(src, next) {
-        if (!src) { if (next) return next(); return resolve(null); }
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () { logoImg = img; resolve(img); };
-        img.onerror = function () { if (next) next(); else resolve(null); };
-        img.src = src;
-      }
-      // Fast path: same cached profile image used for WhatsApp OG
-      load(PROFILE, function () {
-        if (typeof window.ST_LOGO === 'string' && window.ST_LOGO.length > 200) {
-          load(window.ST_LOGO);
-        } else {
-          resolve(null);
+    logoPromise = waitForSiteLogo().then(function (siteLogo) {
+      return new Promise(function (resolve) {
+        function load(src, next) {
+          if (!src) { if (next) return next(); return resolve(null); }
+          var img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = function () { logoImg = img; resolve(img); };
+          img.onerror = function () { if (next) next(); else resolve(null); };
+          img.src = src;
         }
+        // Prefer the site's assembled logo; use the Open Graph profile image only
+        // as a fallback if the assembled asset is not available.
+        load(siteLogo, function () { load(PROFILE); });
       });
     });
     return logoPromise;
   }
-
   preloadLogo();
 
   function makeCanvas(payload) {
