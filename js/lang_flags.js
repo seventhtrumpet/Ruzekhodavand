@@ -39,6 +39,42 @@
     });
   }
 
+  function dedupeLanguageControls() {
+    var actions = document.querySelector('.header-actions');
+    if (!actions) return;
+    var wraps = Array.from(actions.querySelectorAll('.st-lang-flags'));
+    var keep = wraps.find(function (node) { return node.id === 'st-lang-flags'; }) || wraps[0] || null;
+    wraps.forEach(function (node) { if (node !== keep) node.remove(); });
+    if (!keep) {
+      paint();
+      return;
+    }
+    var seen = {};
+    Array.from(keep.querySelectorAll('.st-lang-flag')).forEach(function (btn) {
+      var lang = btn.getAttribute('data-lang');
+      if (seen[lang]) btn.remove();
+      else seen[lang] = true;
+    });
+    document.querySelectorAll('.st-lang-flag').forEach(function (btn) {
+      if (!keep.contains(btn)) btn.remove();
+    });
+    if (!keep.querySelector('[data-lang="fa"]') || !keep.querySelector('[data-lang="en"]')) {
+      paint();
+      return;
+    }
+    syncActive();
+  }
+
+  function observeLanguageControls() {
+    var actions = document.querySelector('.header-actions');
+    if (!actions || actions.__stLangObserver) return;
+    actions.__stLangObserver = true;
+    var observer = new MutationObserver(function () {
+      dedupeLanguageControls();
+    });
+    observer.observe(actions, { childList: true, subtree: true });
+  }
+
   function ensureCss() {
     var old = document.getElementById('st-lang-flags-css');
     if (old) old.remove();
@@ -64,6 +100,13 @@
     ensureCss();
     var actions = document.querySelector('.header-actions');
     if (!actions) return;
+    var existing = document.getElementById('st-lang-flags');
+    if (existing && existing.parentNode === actions &&
+        existing.querySelector('[data-lang="fa"]') && existing.querySelector('[data-lang="en"]')) {
+      observeLanguageControls();
+      dedupeLanguageControls();
+      return;
+    }
 
     document.querySelectorAll('.st-lang-flags, .st-lang-flag').forEach(function (n) {
       try { n.remove(); } catch (e) {}
@@ -108,6 +151,8 @@
     });
 
     syncActive();
+    observeLanguageControls();
+    dedupeLanguageControls();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
