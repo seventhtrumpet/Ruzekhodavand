@@ -1,6 +1,6 @@
 /* Bible share — system share sheet (any app) + OG profile via homepage URL */
 (function () {
-  var SITE = 'https://www.seventhtrumpet.org/';
+  var SITE = 'https://seventhtrumpet.org';
 
   function isEn() {
     try {
@@ -110,6 +110,35 @@
     return { text: (text || '').trim(), ref: fullRef };
   }
 
+  function buildReaderUrl() {
+    var lang = isEn() ? 'en' : 'fa';
+    var version = lang === 'en'
+      ? (localStorage.getItem('cog_bible_en_version') || 'kjv')
+      : (localStorage.getItem('cog_bible_fa_version') || 'opv');
+    var state = {};
+    try { state = JSON.parse(localStorage.getItem('cog_bible_state') || '{}'); } catch (e) {}
+    var params = new URLSearchParams();
+    params.set('lang', lang);
+    params.set('version', version);
+    var slug = localStorage.getItem('cog_bible_book_slug') || '';
+    var bookId = Number(state.bookId || 0);
+    if (!slug && window.__stBibleSlugByCanonicalId && window.__stBibleSlugByCanonicalId[String(bookId)]) {
+      slug = window.__stBibleSlugByCanonicalId[String(bookId)];
+    }
+    if (slug) params.set('slug', slug);
+    if (bookId) params.set('b', String(bookId));
+    var chapter = Number(state.chapter || 1);
+    var verse = Number(state.verse || 1);
+    var selected = document.querySelector('.mb-verse.selected');
+    if (selected) {
+      chapter = Number(selected.getAttribute('data-chapter')) || chapter;
+      verse = Number(selected.getAttribute('data-verse')) || verse;
+    }
+    params.set('c', String(chapter));
+    params.set('v', String(verse));
+    return SITE + '/bible.html?' + params.toString();
+  }
+
   function buildSharePayload() {
     var data = verseData();
     if (!data.text) return null;
@@ -117,11 +146,13 @@
     if (data.ref) textParts.push(data.ref);
     textParts.push(brand());
     var body = textParts.join('\n\n');
+    var url = buildReaderUrl();
     return {
       title: brand(),
       text: body,
-      url: SITE,
-      full: body + '\n\n' + SITE
+      ref: data.ref,
+      url: url,
+      full: body + '\n\n' + url
     };
   }
 
@@ -156,6 +187,24 @@
     document.head.appendChild(st);
   }
 
+  function shareWhatsAppPhoto(payload) {
+    function openPhoto() {
+      if (typeof window.ST_sharePhoto === 'function') {
+        window.ST_sharePhoto(false, 'wa', payload);
+        return;
+      }
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(payload.full);
+    }
+    if (typeof window.ST_sharePhoto === 'function') { openPhoto(); return; }
+    var script = document.createElement('script');
+    script.src = '/js/bible-share-photo.js?v=profile-photo-wa-20261203';
+    script.onload = openPhoto;
+    script.onerror = function () {
+      window.location.href = 'https://wa.me/?text=' + encodeURIComponent(payload.full);
+    };
+    document.body.appendChild(script);
+  }
+
   function openFallbackPanel(p) {
     ensureCss();
     var old = document.getElementById('vshare-overlay');
@@ -183,7 +232,7 @@
         ov.remove();
         if (go === 'cancel') return;
         if (go === 'wa') {
-          window.location.href = 'https://wa.me/?text=' + encodeURIComponent(p.full);
+          shareWhatsAppPhoto(p);
           return;
         }
         if (go === 'tg') {
@@ -218,11 +267,9 @@
       return;
     }
 
-    // Primary: phone system share sheet (WhatsApp, Telegram, Signal, Messages, \u2026)
-    if (navigator.share) {
-      navigator.share({ title: p.title, text: p.text, url: p.url }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        openFallbackPanel(p);
+    // Keep WhatsApp's branded photo path explicit; "More apps" opens the
+    // native share sheet for every other installed app.
+    openFallbackPanel(p);
       });
       return;
     }
