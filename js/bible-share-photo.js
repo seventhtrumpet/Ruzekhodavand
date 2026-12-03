@@ -1,7 +1,7 @@
 /* Site-wide share photo – faster version
    Loads profile from OG image URL (cached) + smaller canvas */
 (function () {
-  var SITE = 'https://www.seventhtrumpet.org';
+  var SITE = 'https://seventhtrumpet.org';
   var PROFILE = 'https://iili.io/n8MSJBp.jpg';
   var W = 720, H = 900;
 
@@ -244,7 +244,7 @@
       '<img class="st-photo-preview" alt="share" src="' + dataUrl + '" />' +
       '<p class="st-photo-hint">' +
       (isWhatsApp
-        ? (en ? 'Share the picture, then open WhatsApp Status if you want.' : '\u0639\u06a9\u0633 \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f.')
+        ? (en ? 'Choose WhatsApp, then My Status.' : '\u0639\u06a9\u0633 \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f.')
         : (en ? 'Share sends the photo + verse + website link.' : '\u0627\u0634\u062a\u0631\u0627\u06a9: \u0639\u06a9\u0633 + \u0622\u06cc\u0647 + \u0644\u06cc\u0646\u06a9')) +
       '</p>' +
       '<div class="st-photo-actions">' +
