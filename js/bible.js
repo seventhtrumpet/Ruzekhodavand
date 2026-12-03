@@ -169,6 +169,13 @@
 
     // scrollToRef in the pinned reader now computes the exact offset below both fixed bars.
 
+    // Disable page-level smooth scrolling during deep-link restoration so the
+    // requested verse lands immediately and is not later displaced by animation.
+    code = code.replace(
+      "    window.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });",
+      "    const root = document.documentElement;\n    const oldScrollBehavior = root.style.scrollBehavior;\n    if (!smooth) root.style.scrollBehavior = 'auto';\n    window.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });\n    if (!smooth) root.style.scrollBehavior = oldScrollBehavior;"
+    );
+
     // Expose each edition's complete source canon without duplicating shared metadata.
     code = code.replace(/  function availableBooks\(\) \{[\s\S]*?\n  \}/, `  function availableBooks() {
     const selectedTranslation = localStorage.getItem('cog_bible_en_version') || 'kjv';
