@@ -81,7 +81,8 @@
     } catch (e) {}
 
     if (!text) {
-      var route = getShareRoute();
+      var params = getShareRoute();
+      var route = params;
       var routeChapter = String(route.chapter || '');
       var routeVerse = String(route.verse || '');
       var chapter = routeChapter, verse = routeVerse;
