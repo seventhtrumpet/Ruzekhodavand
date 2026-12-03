@@ -263,18 +263,11 @@
     var p = buildSharePayload();
     var en = isEn();
     if (!p) {
-      alert(en ? 'The verse is not ready yet. Please try again.' : '\u0622\u06cc\u0647 \u0647\u0646\u0648\u0632 \u0622\u0645\u0627\u062f\u0647 \u0646\u06cc\u0633\u062a. \u0644\u0637\u0641\u0627\u064b \u062f\u0648\u0628\u0627\u0631\u0647 \u062a\u0644\u0627\u0634 \u06a9\u0646\u06cc\u062f.');
+      alert(en ? 'The verse is not ready yet. Please try again.' : '\\u0622\\u06cc\\u0647 \\u0647\\u0646\\u0648\\u0632 \\u0622\\u0645\\u0627\\u062f\\u0647 \\u0646\\u06cc\\u0633\\u062a. \\u0644\\u0637\\u0641\\u0627\\u064b \\u062f\\u0648\\u0628\\u0627\\u0631\\u0647 \\u062a\\u0644\\u0627\\u0634 \\u06a9\\u0646\\u06cc\\u062f.');
       return;
     }
-
     // Keep WhatsApp's branded photo path explicit; "More apps" opens the
     // native share sheet for every other installed app.
-    openFallbackPanel(p);
-      });
-      return;
-    }
-
-    // Desktop / old browsers: small chooser
     openFallbackPanel(p);
   }
 
