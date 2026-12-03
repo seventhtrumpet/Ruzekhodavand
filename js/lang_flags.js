@@ -39,6 +39,42 @@
     });
   }
 
+  function dedupeLanguageControls() {
+    var actions = document.querySelector('.header-actions');
+    if (!actions) return;
+    var wraps = Array.from(actions.querySelectorAll('.st-lang-flags'));
+    var keep = wraps.find(function (node) { return node.id === 'st-lang-flags'; }) || wraps[0] || null;
+    wraps.forEach(function (node) { if (node !== keep) node.remove(); });
+    if (!keep) {
+      paint();
+      return;
+    }
+    var seen = {};
+    Array.from(keep.querySelectorAll('.st-lang-flag')).forEach(function (btn) {
+      var lang = btn.getAttribute('data-lang');
+      if (seen[lang]) btn.remove();
+      else seen[lang] = true;
+    });
+    document.querySelectorAll('.st-lang-flag').forEach(function (btn) {
+      if (!keep.contains(btn)) btn.remove();
+    });
+    if (!keep.querySelector('[data-lang="fa"]') || !keep.querySelector('[data-lang="en"]')) {
+      paint();
+      return;
+    }
+    syncActive();
+  }
+
+  function observeLanguageControls() {
+    var actions = document.querySelector('.header-actions');
+    if (!actions || actions.__stLangObserver) return;
+    actions.__stLangObserver = true;
+    var observer = new MutationObserver(function () {
+      dedupeLanguageControls();
+    });
+    observer.observe(actions, { childList: true, subtree: true });
+  }
+
   function ensureCss() {
     var old = document.getElementById('st-lang-flags-css');
     if (old) old.remove();
@@ -57,13 +93,22 @@
     document.head.appendChild(st);
   }
 
-  var FA_SVG = '<svg class="st-flag-svg" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="12" y="0" fill="#239f40"/><rect width="60" height="12" y="12" fill="#fff"/><rect width="60" height="12" y="24" fill="#da0000"/><circle cx="30" cy="18" r="4.2" fill="none" stroke="#da0000" stroke-width="1.2"/></svg>';
+  // Historical Persian Lion and Sun flag; intentionally not the Islamic Republic emblem.
+  var FA_SVG = '<svg class="st-flag-svg" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="12" fill="#239f40"/><rect width="60" height="12" y="12" fill="#fff"/><rect width="60" height="12" y="24" fill="#da0000"/><g fill="#c49a32" stroke="#c49a32" stroke-linecap="round" stroke-linejoin="round"><circle cx="37" cy="13" r="5" fill="none" stroke-width="1.6"/><path d="M37 5v2M37 19v2M29 13h2M43 13h2M31.5 7.5l1.5 1.5M41 17l1.5 1.5M42.5 7.5L41 9M33 17l-1.5 1.5" stroke-width="1.3"/><path d="M11 24c3-5 8-7 14-5l4 3-3 4-5-1-3 5h-4l2-6-5 2zM23 20l4-4 3 1-2 4M13 22l-4-2-2 2 5 2M18 29l-1 4M24 28l2 4" stroke-width="1.8"/><path d="M26 17l7-8" fill="none" stroke-width="1.5"/><path d="M32 8l3-1-1 3z"/></g></svg>';
+  // United States flag design for the English language option.
   var EN_SVG = '<svg class="st-flag-svg" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#b22234"/><g fill="#fff"><rect y="4" width="60" height="4"/><rect y="12" width="60" height="4"/><rect y="20" width="60" height="4"/><rect y="28" width="60" height="4"/></g><rect width="24" height="16" fill="#3c3b6e"/></svg>';
 
   function paint() {
     ensureCss();
     var actions = document.querySelector('.header-actions');
     if (!actions) return;
+    var existing = document.getElementById('st-lang-flags');
+    if (existing && existing.parentNode === actions &&
+        existing.querySelector('[data-lang="fa"]') && existing.querySelector('[data-lang="en"]')) {
+      observeLanguageControls();
+      dedupeLanguageControls();
+      return;
+    }
 
     document.querySelectorAll('.st-lang-flags, .st-lang-flag').forEach(function (n) {
       try { n.remove(); } catch (e) {}
@@ -108,6 +153,8 @@
     });
 
     syncActive();
+    observeLanguageControls();
+    dedupeLanguageControls();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);

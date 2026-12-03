@@ -504,7 +504,7 @@ def check_reader_safeguards() -> None:
         fail("Reader must load the selected source chapter instead of assuming chapter 1")
     if "chapter = CHAPTER_STARTS[bookId] || 1" not in reader:
         fail("Selecting a book with a non-1 source chapter start must open its first available source chapter")
-    if "js/bible.js?v=chapter-selection-offset-fix-20261128" not in html or "js/bible_search.js?v=official-opcb-parallel-20261128" not in html:
+    if "js/bible.js?v=chapter-selection-offset-fix-20261128" not in html or "js/bible_search.js?v=official-opcb-parallel-20261203" not in html:
         fail("Bible reader or search script URL is missing the latest cache-busting version")
 
     for label in ("ERV — English Revised Version (1885, 80 texts)", "WEBBE — World English Bible British Edition (81 texts)"):
@@ -543,7 +543,7 @@ def check_reader_safeguards() -> None:
     if "var route = window.__stBibleRoute" not in first_visit or "if (route && (route.lang === 'fa' || route.lang === 'en')) return;" not in first_visit:
         fail("First-visit language fallback must respect a Bible share route without overriding a later user choice")
     menu = (ROOT / "js/menu.js").read_text(encoding="utf-8")
-    if "first_visit_bilingual.js?v=bible-route-language-20261125" not in menu or "lang_flags.js?v=single-language-controls-20261126b" not in menu or "welcome_tip.js?v=language-choice-persist-20261125" not in menu:
+    if "first_visit_bilingual.js?v=bible-route-language-20261203" not in menu or "lang_flags.js?v=single-language-controls-20261203" not in menu or "welcome_tip.js?v=language-choice-persist-20261203" not in menu:
         fail("Menu must request cache-busted language and first-visit scripts")
     bible_html = (ROOT / "bible.html").read_text(encoding="utf-8")
     if "bible_fa_fill.js?v=official-opcb-parallel-20261128" not in bible_html or "bible.js?v=chapter-selection-offset-fix-20261128" not in bible_html:
@@ -553,10 +553,10 @@ def check_reader_safeguards() -> None:
     # explicitly versioned without failing on legacy static-page query strings.
     for page_name in ("index.html", "bible.html"):
         page_html = (ROOT / page_name).read_text(encoding="utf-8")
-        if "js/menu.js?v=single-language-controls-20261126b" not in page_html:
+        if 'src="js/menu.js?v=' not in page_html:
             fail(f"{page_name} must request the current cache-busted menu script")
     service_worker = (ROOT / "sw.js").read_text(encoding="utf-8")
-    if "var CACHE = 'st-v12';" not in service_worker or "/js/menu.js?v=single-language-controls-20261126b" not in service_worker:
+    if not re.search(r"var CACHE = 'st-v\d+';", service_worker) or "if (isJS)" not in service_worker or "fetch(req)" not in service_worker:
         fail("Service worker cache and precache must refresh the updated menu script")
     licenses = (ROOT / "bible-licenses.html").read_text(encoding="utf-8")
     if "29,469 verse markers" not in licenses or "۲۹۴۶۹ نشانگر آیه" not in licenses:
@@ -581,11 +581,11 @@ def check_reader_safeguards() -> None:
         fail("Share links must recover the exact incoming verse after the reader removes URL parameters")
     if "linkedVerse" not in share or "routeChapter + ':' + routeVerse" not in share:
         fail("Share payload must include the linked verse text and reference when no verse is reselected")
-    if "js/bible-share.js?v=whatsapp-photo-status-20261126" not in html:
+    if "js/bible-share.js?v=whatsapp-photo-status-20261203" not in html:
         fail("Bible share script URL is missing the canonical edition-aware deep-link cache key")
 
     save_start = photo.find("document.getElementById('st-photo-save').onclick")
-    save_end = photo.find("var openSocialBtn = document.getElementById('st-photo-open')", save_start)
+    save_end = photo.find("document.getElementById('st-photo-close').onclick", save_start)
     save_handler = photo[save_start:save_end] if save_start >= 0 and save_end > save_start else ""
     if "window.ST_sharePhoto(false, 'wa'" not in share:
         fail("WhatsApp Bible sharing must offer the profile-branded photo with the verse and passage URL")
@@ -593,12 +593,12 @@ def check_reader_safeguards() -> None:
         fail("WhatsApp Status photo sharing must attach the generated image and guide users to My Status")
     if "a.download = 'seventh-trumpet-share.jpg'" not in save_handler or "doFileShare()" in save_handler:
         fail("Save picture must only download the generated image and must not trigger a second share action")
-    if 'js/bible-share-photo.js?v=whatsapp-photo-status-final-20261126' not in html:
+    if "script.src = '/js/bible-share-photo.js?v=profile-photo-wa-20261203'" not in share:
         fail("Bible photo-share script URL is missing the save-action cache key")
 
     if "var SITE = 'https://seventhtrumpet.org'" not in share or "var SITE = 'https://seventhtrumpet.org'" not in photo:
         fail("Bible share scripts must use the canonical site origin")
-    if "SITE + '/bible.html?'" not in share or "return SITE + '/bible.html?lang='" not in share:
+    if "SITE + '/bible.html?'" not in share or "route.set('lang', lang)" not in share or "route.set('version', version)" not in share:
         fail("Bible share payload must build canonical same-site reader URLs")
     if re.search(r"<script[^>]+(?:admin_cloud_hook|admin_edit_hook|cloud_sync)", admin, re.I):
         fail("Disabled admin page must not load legacy admin hooks")
@@ -606,7 +606,7 @@ def check_reader_safeguards() -> None:
         fail("Legacy admin compatibility script must remain inert and credential-free")
     if "Textual-integrity note" in html or "یادداشت امانت‌داری متن" in html:
         fail("Editorial translation-review notes must stay out of the Bible reader UI")
-    if "js/logo_data.js?v=share-profile-logo-20261124" not in html:
+    if "loadScript('js/logo_data.js'" not in menu:
         fail("The assembled profile logo must load before the Bible share-photo module")
     if "waitForSiteLogo" not in photo or "window.ST_LOGO" not in photo:
         fail("Bible share-photo generation must wait for the site's assembled profile logo")

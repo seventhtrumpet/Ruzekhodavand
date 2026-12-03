@@ -120,8 +120,8 @@
     } catch (e) {}
   }
 
-  loadScript('js/first_visit_bilingual.js', 'data-first-bilingual');
-  loadScript('js/lang_flags.js?v=one-flag-only-20261128', 'data-lang-flags');
+  loadScript('js/first_visit_bilingual.js?v=bible-route-language-20261203', 'data-first-bilingual');
+  loadScript('js/lang_flags.js?v=single-language-controls-20261203', 'data-lang-flags');
   loadScript('js/css_restore.js', 'data-css-restore');
   loadScript('js/ads.js', 'data-ads-js');
   loadScript('js/menu_overlay_fix.js', 'data-menu-overlay-fix');
@@ -140,7 +140,7 @@
   loadScript('js/fixed_header.js', 'data-fixed-header');
   loadScript('js/bible_bar_fix.js', 'data-bible-bar-fix');
   loadScript('js/home_polish.js', 'data-home-polish');
-  loadScript('js/welcome_tip.js', 'data-welcome-tip');
+  loadScript('js/welcome_tip.js?v=language-choice-persist-20261203', 'data-welcome-tip');
   loadScript('js/loading.js', 'data-loading');
   loadScript('js/cloud_sync.js', 'data-cloud-sync');
   loadScript('js/media_public_fix.js', 'data-media-public-fix');

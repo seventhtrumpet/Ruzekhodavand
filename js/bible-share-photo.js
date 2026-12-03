@@ -1,7 +1,7 @@
 /* Site-wide share photo – faster version
    Loads profile from OG image URL (cached) + smaller canvas */
 (function () {
-  var SITE = 'https://www.seventhtrumpet.org';
+  var SITE = 'https://seventhtrumpet.org';
   var PROFILE = 'https://iili.io/n8MSJBp.jpg';
   var W = 720, H = 900;
 
@@ -66,30 +66,45 @@
     return lines;
   }
 
+  function waitForSiteLogo() {
+    return new Promise(function (resolve) {
+      var attempts = 0;
+      function check() {
+        if (typeof window.ST_LOGO === 'string' && window.ST_LOGO.length > 200) {
+          resolve(window.ST_LOGO);
+          return;
+        }
+        attempts += 1;
+        if (attempts >= 20) {
+          resolve(null);
+          return;
+        }
+        setTimeout(check, 100);
+      }
+      check();
+    });
+  }
+
   function preloadLogo() {
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) return Promise.resolve(logoImg);
     if (logoPromise) return logoPromise;
-    logoPromise = new Promise(function (resolve) {
-      function load(src, next) {
-        if (!src) { if (next) return next(); return resolve(null); }
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () { logoImg = img; resolve(img); };
-        img.onerror = function () { if (next) next(); else resolve(null); };
-        img.src = src;
-      }
-      // Fast path: same cached profile image used for WhatsApp OG
-      load(PROFILE, function () {
-        if (typeof window.ST_LOGO === 'string' && window.ST_LOGO.length > 200) {
-          load(window.ST_LOGO);
-        } else {
-          resolve(null);
+    logoPromise = waitForSiteLogo().then(function (siteLogo) {
+      return new Promise(function (resolve) {
+        function load(src, next) {
+          if (!src) { if (next) return next(); return resolve(null); }
+          var img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = function () { logoImg = img; resolve(img); };
+          img.onerror = function () { if (next) next(); else resolve(null); };
+          img.src = src;
         }
+        // Prefer the site's assembled logo; use the Open Graph profile image only
+        // as a fallback if the assembled asset is not available.
+        load(siteLogo, function () { load(PROFILE); });
       });
     });
     return logoPromise;
   }
-
   preloadLogo();
 
   function makeCanvas(payload) {
@@ -244,7 +259,7 @@
       '<img class="st-photo-preview" alt="share" src="' + dataUrl + '" />' +
       '<p class="st-photo-hint">' +
       (isWhatsApp
-        ? (en ? 'Share the picture, then open WhatsApp Status if you want.' : '\u0639\u06a9\u0633 \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f.')
+        ? (en ? 'Choose WhatsApp, then My Status.' : '\u0639\u06a9\u0633 \u0631\u0627 \u0627\u0634\u062a\u0631\u0627\u06a9 \u06a9\u0646\u06cc\u062f.')
         : (en ? 'Share sends the photo + verse + website link.' : '\u0627\u0634\u062a\u0631\u0627\u06a9: \u0639\u06a9\u0633 + \u0622\u06cc\u0647 + \u0644\u06cc\u0646\u06a9')) +
       '</p>' +
       '<div class="st-photo-actions">' +
