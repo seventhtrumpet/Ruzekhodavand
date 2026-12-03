@@ -100,9 +100,9 @@
         if (bar) { chapter = bar.chapter; verse = bar.verse; }
       }
       if (chapter && verse) {
-        var el = document.getElementById('v-' + chapter + '-' + verse);
-        if (el) text = stripNum(el.textContent || '');
-        ref = chapter + ':' + verse;
+        var linkedVerse = document.getElementById('v-' + chapter + '-' + verse);
+        if (linkedVerse) text = stripNum(linkedVerse.textContent || '');
+        ref = routeChapter && routeVerse ? routeChapter + ':' + routeVerse : chapter + ':' + verse;
       }
     }
 
