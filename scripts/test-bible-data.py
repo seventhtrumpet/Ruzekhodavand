@@ -553,10 +553,10 @@ def check_reader_safeguards() -> None:
     # explicitly versioned without failing on legacy static-page query strings.
     for page_name in ("index.html", "bible.html"):
         page_html = (ROOT / page_name).read_text(encoding="utf-8")
-        if not re.search(r'<script[^>]+src=["\\']js/menu\\.js\\?v=[^"\\']+["\\']', page_html):
+        if 'src="js/menu.js?v=' not in page_html:
             fail(f"{page_name} must request the current cache-busted menu script")
     service_worker = (ROOT / "sw.js").read_text(encoding="utf-8")
-    if not re.search(r"var CACHE = 'st-v\\d+';", service_worker) or "if (isJS)" not in service_worker or "fetch(req)" not in service_worker:
+    if not re.search(r"var CACHE = 'st-v\d+';", service_worker) or "if (isJS)" not in service_worker or "fetch(req)" not in service_worker:
         fail("Service worker cache and precache must refresh the updated menu script")
     licenses = (ROOT / "bible-licenses.html").read_text(encoding="utf-8")
     if "29,469 verse markers" not in licenses or "۲۹۴۶۹ نشانگر آیه" not in licenses:
