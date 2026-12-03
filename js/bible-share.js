@@ -45,6 +45,19 @@
     return null;
   }
 
+  function getShareRoute() {
+    var route = {};
+    try { route = JSON.parse(localStorage.getItem('cog_bible_share_route') || '{}'); } catch (e) {}
+    try {
+      var params = new URLSearchParams(location.search);
+      if (!route.bookId) route.bookId = Number(params.get('b') || params.get('book') || 0);
+      if (!route.chapter) route.chapter = Number(params.get('c') || params.get('chapter') || 0);
+      if (!route.verse) route.verse = Number(params.get('v') || params.get('verse') || 0);
+      if (!route.slug) route.slug = params.get('slug') || '';
+    } catch (e2) {}
+    return route;
+  }
+
   function verseData() {
     var text = '';
     var ref = '';
@@ -68,11 +81,14 @@
     } catch (e) {}
 
     if (!text) {
-      var chapter = '', verse = '';
+      var route = getShareRoute();
+      var routeChapter = String(route.chapter || '');
+      var routeVerse = String(route.verse || '');
+      var chapter = routeChapter, verse = routeVerse;
       try {
         var st = JSON.parse(localStorage.getItem('cog_bible_state') || '{}');
-        chapter = String(st.chapter || st.c || '');
-        verse = String(st.verse || st.v || '');
+        if (!chapter) chapter = String(st.chapter || st.c || '');
+        if (!verse) verse = String(st.verse || st.v || '');
       } catch (e2) {}
       try {
         var params = new URLSearchParams(location.search);
@@ -117,26 +133,29 @@
       : (localStorage.getItem('cog_bible_fa_version') || 'opv');
     var state = {};
     try { state = JSON.parse(localStorage.getItem('cog_bible_state') || '{}'); } catch (e) {}
-    var params = new URLSearchParams();
-    params.set('lang', lang);
-    params.set('version', version);
-    var slug = localStorage.getItem('cog_bible_book_slug') || '';
-    var bookId = Number(state.bookId || 0);
+    var route = new URLSearchParams();
+    route.set('lang', lang);
+    route.set('version', version);
+    var incomingRoute = getShareRoute();
+    var slug = incomingRoute.slug || localStorage.getItem('cog_bible_book_slug') || '';
+    var bookId = Number(incomingRoute.bookId || state.bookId || 0);
     if (!slug && window.__stBibleSlugByCanonicalId && window.__stBibleSlugByCanonicalId[String(bookId)]) {
       slug = window.__stBibleSlugByCanonicalId[String(bookId)];
     }
-    if (slug) params.set('slug', slug);
-    if (bookId) params.set('b', String(bookId));
-    var chapter = Number(state.chapter || 1);
-    var verse = Number(state.verse || 1);
+    if (slug) route.set('slug', slug);
+    if (bookId) route.set('b', String(bookId));
+    var routeChapter = Number(incomingRoute.chapter || state.chapter || 1);
+    var routeVerse = Number(incomingRoute.verse || state.verse || 1);
+    var chapter = routeChapter;
+    var verse = routeVerse;
     var selected = document.querySelector('.mb-verse.selected');
     if (selected) {
       chapter = Number(selected.getAttribute('data-chapter')) || chapter;
       verse = Number(selected.getAttribute('data-verse')) || verse;
     }
-    params.set('c', String(chapter));
-    params.set('v', String(verse));
-    return SITE + '/bible.html?' + params.toString();
+    route.set('c', String(chapter));
+    route.set('v', String(verse));
+    return SITE + '/bible.html?' + route.toString();
   }
 
   function buildSharePayload() {
